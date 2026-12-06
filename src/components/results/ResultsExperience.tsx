@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUpRight, Award, Check, CheckCircle2, Download, Loader2
 import { hasRecordedSubmission, isResultResponse, normalizeResultUsername, type ResultResponse } from "@/lib/results";
 import { ROUND_ONE_REGISTRANTS } from "@/content/results";
 import styles from "./results.module.css";
+import RoundSwitch from "./roundTwo/RoundSwitch";
 import dynamic from "next/dynamic";
 
 function NoCelebration() { return null; }
@@ -78,6 +79,7 @@ export default function ResultsExperience({ selectionCount }: { selectionCount: 
   return (
     <div className={styles.experience}>
       <div className={styles.intro}>
+        <RoundSwitch current="/results" className="mb-7" />
         <p className={styles.eyebrow}><span className={styles.liveDot} /> Ascent 2026 · Round 1 results</p>
         <h1>Your effort.<br /><span>Your next chapter.</span></h1>
         <p>Round 1 is complete. Your result, and what comes next, is ready.</p>

@@ -24,7 +24,7 @@ export default function Timeline() {
             <SectionHeading
               eyebrow="Event sequence"
               title="Know what happens next."
-              lede="Registration opens in September, followed by three rounds from October to December 2026."
+              lede="Round 2 is complete. Next: finals on 20 December 2026."
             />
             {TENTATIVE_ROUNDS.length > 0 ? (
               <div className="mt-7 rounded-r-control border-l-2 border-ascent-brand bg-ascent-brand-tint px-4 py-3 text-sm leading-6 text-ascent-brand">

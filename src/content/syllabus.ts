@@ -103,8 +103,8 @@ export const LATER_ROUNDS = [
     description:
       "AMS assigns selected participants to algorithm-matched teams. Work together online in the AMS Access app, using in-app voice chat to collaborate and implement solutions within the time limit.",
     facts: [
-      "platform test: 1 December 2026",
-      "official round: 6 December 2026",
+      "platform test: 1 December 2026 · complete",
+      "official round: 6 December 2026 · complete",
       "format: AMS-assigned teams",
       "platform: AMS Access with voice chat",
       "focus: implementation",
@@ -117,6 +117,6 @@ export const LATER_ROUNDS = [
     title: "Language and tools",
     description:
       "Demonstrate your C++ skills through live work with build systems, profilers and debuggers.",
-    facts: ["language mastery", "build systems", "profiling", "debugging"],
+    facts: ["finals: 20 December 2026 · next", "language mastery", "build systems", "profiling", "debugging"],
   },
 ] as const;

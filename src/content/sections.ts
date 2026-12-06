@@ -67,7 +67,7 @@ export const COMPETITION_ROUNDS: CompetitionRound[] = [
 ];
 
 // Master fact sheet, compiled 11 September 2026: selected calendar Version A.
-// Registration closes 20 October 2026; Round 3 remains tentative.
+// Earlier stages are complete; finals are confirmed for 20 December 2026.
 /**
  * ISO forms of the dates rendered in TIMELINE below, for structured data.
  * Change these in the same edit as the display strings.
@@ -86,28 +86,28 @@ export const SCHEDULE_ISO = {
 export const TIMELINE: TimelinePhase[] = [
   {
     phase: "Registration opens",
-    timing: "24 September 2026 · 06:00 IST",
-    body: "Submit your contact, education, and competition details. Registration closes on 20 October 2026.",
+    timing: "24 September 2026 · Complete",
+    body: "Registration closed on 20 October 2026.",
   },
   {
     phase: "Round 1: Proficiency",
-    timing: "24 October 2026 · 2:00 pm IST",
+    timing: "24 October 2026 · 2:00 pm IST · Complete",
     body: "Two hours, online on AMS Access with remote proctoring. C++ proficiency, puzzles, and live debugging.",
   },
   {
     phase: "Round 2 platform test",
-    timing: "1 December 2026",
-    body: "Selected participants can test the Round 2 experience in the AMS Access app before the official round.",
+    timing: "1 December 2026 · Complete",
+    body: "The Round 2 platform test in the AMS Access app is complete.",
   },
   {
     phase: "Round 2: Implementation",
-    timing: "6 December 2026",
-    body: "Online in the AMS Access app. AMS assigns selected participants to algorithm-matched teams, with in-app voice chat for collaboration.",
+    timing: "6 December 2026 · Complete",
+    body: "Round 2 is complete. Teams competed online in the AMS Access app. Results are available.",
   },
   {
-    phase: "Round 3: Mastery",
-    timing: "20 December 2026 · Tentative",
-    body: "30 finalists meet on site in Mumbai for live judging of language, build system, profiling, and debugging skills. AMS covers travel and stay.",
+    phase: "Finals: Mastery",
+    timing: "20 December 2026 · Next",
+    body: "Selected finalists advance directly to the finals on 20 December. Check your registered email for instructions.",
   },
 ];
 
@@ -130,11 +130,11 @@ export const FAQ: FaqItem[] = [
   },
   {
     q: "When are registration and the competition rounds?",
-    a: "Registration opens on 24 September 2026 at 06:00 IST and closes on 20 October 2026. Round 1 is on 24 October at 2:00 pm IST and runs for two hours. The Round 2 platform test is on 1 December, followed by the official round on 6 December. Round 3 is planned for 20 December 2026 in Mumbai, with that date still tentative.",
+    a: "Registration, Round 1 and Round 2 are complete. Selected finalists advance directly to the finals on 20 December 2026. Check your registered email for instructions.",
   },
   {
-    q: "How will Round 2 work?",
-    a: "Round 2 is online in the AMS Access app. AMS will place selected participants into teams using a matching algorithm, and teammates will be able to collaborate through in-app voice chat. A platform test is scheduled for 1 December 2026, before the official round on 6 December. Selected participants should check their registered email for instructions and any updates. The WhatsApp group invitation link has been sent to selected participants by email. Teams have also been formed, and assignments have been emailed to selected participants.",
+    q: "How did Round 2 work?",
+    a: "Round 2 took place online in the AMS Access app on 6 December 2026, following the platform test on 1 December. AMS assigned participants to teams, with in-app voice chat for collaboration. Round 2 results are available.",
   },
   {
     q: "What happens after I submit the form?",

@@ -19,7 +19,7 @@ export interface RoundTwoTeam {
 
 export const ROUND_TWO_RESULTS = {
   metaDescription:
-    "Final standings from Ascent 2026 Round 2, the team implementation round held on 6 December 2026. Lynx finished first at 164.05 ms, and five teams go through to the codebase finale.",
+    "Final standings from Ascent 2026 Round 2, the team implementation round held on 6 December 2026. Lynx finished first at 164.05 ms, and five teams go through to the finals on 20 December 2026.",
   eyebrow: "Ascent 2026 · Round 2",
   title: "Team implementation results",
   lede: "Ascent Round 2 was a team implementation round held on 6 December 2026. Twenty five teams split one C++ project four ways, and a team was ranked only once all four parts passed the shared integration suite on the team's own code.",

@@ -27,31 +27,31 @@ export const metadata: Metadata = {
 const ROUND_TWO_PROGRESS = [
   {
     number: "01",
-    title: "WhatsApp group",
-    status: "Complete",
-    date: "Sent by email",
-    body: "The invitation link has been emailed to participants selected for Round 2.",
-  },
-  {
-    number: "02",
     title: "Team assignments",
     status: "Complete",
     date: "Sent by email",
     body: "Teams have been formed, and each selected participant has been emailed their assignment.",
   },
   {
-    number: "03",
+    number: "02",
     title: "Platform test",
-    status: "Next",
+    status: "Complete",
     date: "1 December 2026",
-    body: "Test the AMS Access team-round experience before the official event.",
+    body: "The AMS Access team-round platform test is complete.",
+  },
+  {
+    number: "03",
+    title: "Official Round 2",
+    status: "Complete",
+    date: "6 December 2026",
+    body: "Round 2 is complete. Results are available.",
   },
   {
     number: "04",
-    title: "Official Round 2",
-    status: "Upcoming",
-    date: "6 December 2026",
-    body: "Compete online with your assigned team in the AMS Access app.",
+    title: "Finals",
+    status: "Next",
+    date: "20 December 2026",
+    body: "Selected finalists advance directly to the finals. Check your registered email for instructions.",
   },
 ] as const;
 
@@ -184,7 +184,7 @@ export default function RoundTwoSyllabusPage() {
               Participant update
             </p>
             <p className="text-sm leading-6 text-ascent-ink">
-              The WhatsApp group invitation link and team assignments have been sent to selected participants at their registered email addresses.
+              Round 2 is complete. Next: finals on 20 December 2026. Check your registered email for instructions.
             </p>
           </div>
         </aside>
@@ -194,14 +194,14 @@ export default function RoundTwoSyllabusPage() {
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-ascent-gold-ink">
-                  Round 2 progress
+                  Competition progress
                 </p>
                 <h2 id="round-two-progress-title" className="mt-3 font-display text-4xl font-semibold leading-none tracking-[-0.025em] text-ascent-ink sm:text-5xl">
                   What is happening now.
                 </h2>
               </div>
               <span className="w-fit rounded-control bg-ascent-brand px-3 py-2 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-ascent-on-brand">
-                Current stage · Platform test next
+                Current stage · Finals next
               </span>
             </header>
 

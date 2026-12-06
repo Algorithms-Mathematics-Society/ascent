@@ -24,6 +24,7 @@ export default function PerformanceSummary() {
   ];
   return (
     <section aria-label={ROUND_TWO_PERFORMANCE.summaryLabel} className="bg-ascent-canvas px-4 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+      <h2 className="sr-only">{ROUND_TWO_PERFORMANCE.summaryLabel}</h2>
       <dl className="mx-auto grid max-w-7xl grid-cols-2 gap-px overflow-hidden rounded-panel border border-ascent-border bg-ascent-border md:grid-cols-4">
         {tiles.map((tile) => (
           <div key={tile.label} className="flex min-w-0 flex-col bg-ascent-surface p-4 sm:p-6">

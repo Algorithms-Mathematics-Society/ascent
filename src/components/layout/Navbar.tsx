@@ -129,8 +129,8 @@ export default function Navbar({ page = "home" }: NavbarProps) {
               </div>
             </details>
             {REGISTRATION_CLOSED ? (
-              <Button href="/results" size="sm">
-                Round 1 results
+              <Button href="/results/round-2" size="sm">
+                Round 2 results
               </Button>
             ) : (
               <Button href="/register" size="sm">

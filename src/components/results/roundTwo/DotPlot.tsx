@@ -27,11 +27,11 @@ export default function DotPlot({ title, caption, data, min, max, ticks, unit }:
   const position = (value: number) => ((value - min) / (max - min)) * 100;
   return (
     <ChartFrame title={title} caption={caption}>
-      <ul className="mt-6 grid gap-3">
+      <ul className="mt-6 grid">
         {data.map((d) => (
-          <li key={d.label} className={`${CHART_ROW} min-h-7`} title={d.description}>
-            <span className={CHART_LABEL}>{d.label}</span>
-            <span className="relative h-5" aria-hidden="true">
+          <li key={d.label} className={`${CHART_ROW} min-h-10`} title={d.description}>
+            <span className={CHART_LABEL} aria-hidden="true">{d.label}</span>
+            <span className="relative self-stretch" aria-hidden="true">
               {ticks.map((tick) => (
                 <span
                   key={tick}

@@ -5,9 +5,9 @@ import TeamBadge from "./TeamBadge";
 
 const copy = ROUND_TWO_RESULTS;
 const [first, second, third, ...rest] = copy.teams;
-// Second, first, third: the winner sits in the middle on wide screens and
-// first in source order, so the reading order stays 1, 2, 3 on a phone.
-const podium = [second, first, third];
+// Source order is 1, 2, 3 so phones and screen readers read the ranks in
+// order; PODIUM_ORDER moves the winner to the middle on wide screens.
+const podium = [first, second, third];
 const PODIUM_ORDER: Record<number, string> = { 1: "md:order-2", 2: "md:order-1", 3: "md:order-3" };
 
 const time = (value: number) => value.toFixed(2);

@@ -47,7 +47,7 @@ export default function PerformanceTables() {
           <table className="w-full border-collapse text-sm tabular-nums">
             <thead>
               <tr>
-                <th scope="col" className={cn(CELL, HEAD, "text-left font-normal")}>
+                <th scope="col" className={cn(CELL, HEAD, "sticky left-0 z-10 text-left font-normal")}>
                   {copy.pairwise.corner}
                 </th>
                 {rows.map((row) => (
@@ -60,15 +60,18 @@ export default function PerformanceTables() {
             <tbody>
               {rows.map((row, i) => (
                 <tr key={row.team} className="[&:last-child>*]:border-b-0">
-                  <th scope="row" className={cn(CELL, "text-left font-semibold text-ascent-ink")}>
+                  <th scope="row" className={cn(CELL, "sticky left-0 z-10 bg-ascent-surface text-left font-semibold text-ascent-ink")}>
                     {row.team}
                   </th>
                   {gaps[i].map((value, j) => (
                     <td
                       key={rows[j].team}
-                      className={cn(NUM, i === j ? "bg-ascent-surface-subtle text-ascent-muted" : "text-ascent-ink")}
+                      className={cn(NUM, i === j ? "relative bg-ascent-surface-subtle text-ascent-muted" : "text-ascent-ink")}
                     >
-                      {i === j ? <span aria-label={copy.pairwise.sameTeam}>·</span> : signed(value)}
+                      {i === j ? <>
+                          <span aria-hidden="true">·</span>
+                          <span className="sr-only">{copy.pairwise.sameTeam}</span>
+                        </> : signed(value)}
                     </td>
                   ))}
                 </tr>

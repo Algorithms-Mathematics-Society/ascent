@@ -27,16 +27,16 @@ export default function BarChart({ title, caption, data, max }: Props) {
   const top = max ?? Math.max(...data.map((d) => d.value), 0);
   return (
     <ChartFrame title={title} caption={caption}>
-      <ul className="mt-6 grid gap-3">
+      <ul className="mt-6 grid">
         {data.map((d) => {
           const width = top > 0 ? (d.value / top) * 100 : 0;
           return (
-            <li key={d.label} className={`${CHART_ROW} min-h-7`} title={d.description}>
-              <span className={CHART_LABEL}>{d.label}</span>
-              <span className="relative h-5 border-l border-ascent-border-strong" aria-hidden="true">
+            <li key={d.label} className={`${CHART_ROW} min-h-10`} title={d.description}>
+              <span className={CHART_LABEL} aria-hidden="true">{d.label}</span>
+              <span className="relative self-stretch border-l border-ascent-border-strong" aria-hidden="true">
                 {width > 0 ? (
                   <span
-                    className="absolute inset-y-0 left-0 max-h-6 rounded-r-[4px] bg-ascent-brand"
+                    className="absolute left-0 top-1/2 h-5 -translate-y-1/2 rounded-r-[4px] bg-ascent-brand"
                     style={{ width: `${width}%` }}
                   />
                 ) : null}

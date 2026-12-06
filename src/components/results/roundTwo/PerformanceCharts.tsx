@@ -20,6 +20,7 @@ export default function PerformanceCharts() {
       aria-label={copy.chartsLabel}
       className="border-b border-ascent-border bg-ascent-canvas px-4 py-10 sm:px-6 sm:py-12 lg:px-8 lg:pb-20"
     >
+      <h2 className="sr-only">{copy.chartsLabel}</h2>
       <div className="mx-auto grid max-w-7xl gap-4 lg:grid-cols-2 lg:gap-5">
         <DotPlot
           title={copy.times.title}

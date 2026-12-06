@@ -27,7 +27,7 @@ export const ROUND_TWO_RESULTS = {
     "Congratulations to every team that put a complete project together under the clock, and to the five teams going through to the codebase finale.",
   standingsTitle: "Final standings",
   method:
-    "Each team's best accepted revision was re-measured after the round over 100 timed repetitions on identical hardware, against the same input. The figure shown for each team is the median of those 100 repetitions, and the spread is their interquartile range.",
+    "Each team's best accepted revision was re-measured after the round over 100 timed repetitions on identical hardware, against the same input, built entirely from the team's own four parts. The figure shown for each team is the median of those 100 repetitions, and the spread is their interquartile range.",
   qualifiedNote:
     "Five teams qualify directly. Everyone else who finished a part is considered for individual selection, which is announced separately.",
   badges: {
@@ -168,11 +168,3 @@ export const PLATES: Record<string, Plate> = {
 
 export const PLATE_CREDIT =
   "Constellation cards from Urania's Mirror, Sidney Hall, 1824. Octant engraving by John Hadley. All public domain.";
-
-/** Social card shared by both Round 2 pages. */
-export const ROUND_TWO_OG_IMAGE = {
-  url: "/results/round-2/og-results.png",
-  width: 1200,
-  height: 630,
-  alt: "AMS Ascent '26 Round 2: team implementation results",
-} as const;

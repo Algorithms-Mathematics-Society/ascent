@@ -26,7 +26,7 @@ export default function RoundTwoHeader({ current, eyebrow, title, titleId, lede,
       className="border-b border-ascent-border bg-ascent-surface px-4 pt-28 sm:px-6 sm:pt-32 lg:px-8"
     >
       <div className="mx-auto max-w-7xl">
-        <RoundSwitch current="/results/round-2" />
+        <RoundSwitch current="/results/round-2" currentKind={current === "/results/round-2" ? "page" : "true"} />
         <p className="mt-8 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.28em] text-ascent-gold-ink">
           {eyebrow}
         </p>

@@ -100,6 +100,6 @@ describe("Round 2 performance figures", () => {
       `${winner.team} finished first at ${winner.milliseconds.toFixed(2)} ms`,
     );
     expect(ROUND_TWO_RESULTS.teams.filter((team) => team.qualified)).toHaveLength(5);
-    expect(ROUND_TWO_RESULTS.metaDescription).toContain("five teams go through");
+    expect(ROUND_TWO_RESULTS.metaDescription).toContain("finals selection are available through the certificate portal");
   });
 });

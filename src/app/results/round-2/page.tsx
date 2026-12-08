@@ -4,7 +4,6 @@ import Footer from "@/components/layout/Footer";
 import RoundTwoHeader from "@/components/results/roundTwo/RoundTwoHeader";
 import Standings from "@/components/results/roundTwo/Standings";
 import IndividualResult from "@/components/results/roundTwo/IndividualResult";
-import { getRoundTwoIndividual } from "@/lib/roundTwoIndividualData";
 import { garamond } from "@/components/results/roundTwo/garamond";
 import { ROUND_TWO_RESULTS } from "@/content/roundTwoResults";
 import { ROUND_TWO_PATHS } from "@/content/roundTwoPerformance";
@@ -20,9 +19,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-export default async function RoundTwoResultsPage() {
-  // Validate the release data at build time.
-  await getRoundTwoIndividual();
+export default function RoundTwoResultsPage() {
   return (
     <>
       <Navbar page="results" />

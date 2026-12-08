@@ -29,8 +29,8 @@ export default function AnnouncementBar() {
               <span aria-hidden="true" className="mx-2 text-white/40">
                 ·
               </span>
-              Round 2 results are out.
-              <span className="hidden sm:inline"> Sign in to view your available certificates.</span>
+              Round 2 certificates are available.
+              <span className="hidden sm:inline"> Sign in with your registered email to download.</span>
             </span>
           </p>
           <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-2.5">

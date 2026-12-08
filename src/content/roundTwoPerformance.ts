@@ -31,17 +31,17 @@ export const RESULTS_ROUNDS = {
 export const ROUND_TWO_PERFORMANCE = {
   metaTitle: "Round 2 performance | Ascent 2026",
   metaDescription:
-    "How the five Ascent 2026 Round 2 qualifiers compare: time, gap to the fastest team, margin between ranks, and consistency across 100 timed repetitions.",
+    "How the five fastest Ascent 2026 Round 2 teams compare: time, gap to the fastest team, margin between ranks, and consistency across 100 timed repetitions.",
   eyebrow: "Ascent 2026 · Round 2",
-  title: "How the qualifiers compare",
-  lede: "This page compares the five teams that qualified for the codebase finale. Every figure is calculated from the published median time and spread on the Standings tab, which were measured over 100 timed repetitions of each team's best accepted revision on identical hardware.",
+  title: "How the fastest teams compare",
+  lede: "This page compares the five fastest teams in the published team timing standings. Every figure is calculated from the published median time and spread on the Standings tab, which were measured over 100 timed repetitions of each team's best accepted revision on identical hardware.",
   summaryLabel: "Headline figures",
   tiles: {
     fastest: "Fastest time",
     fieldWidth: "First to fifth",
     closest: "Closest finish",
     steadiest: "Steadiest team",
-    fieldWidthNote: "between the first and fifth qualifiers",
+    fieldWidthNote: "between the first and fifth teams",
     closestNote: "ahead of",
     steadiestNote: "spread",
   },
@@ -59,7 +59,7 @@ export const ROUND_TWO_PERFORMANCE = {
   margin: {
     title: "Margin over the next team",
     caption:
-      "How far each team finished ahead of the team ranked directly below it among the qualifiers.",
+      "How far each team finished ahead of the team ranked directly below it among these five teams.",
   },
   spread: {
     title: "Consistency",

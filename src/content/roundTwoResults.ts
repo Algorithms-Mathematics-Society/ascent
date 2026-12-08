@@ -13,27 +13,27 @@ export interface RoundTwoTeam {
   /** Interquartile range of the same 100 repetitions, in milliseconds. */
   spread: number;
   members: readonly string[];
-  /** Through to the finale. The sixth team is listed but not selected. */
+  /** Historical top-five timing cohort, used by the performance charts. */
   qualified: boolean;
 }
 
 export const ROUND_TWO_RESULTS = {
   metaDescription:
-    "Final standings from Ascent 2026 Round 2, the team implementation round held on 6 December 2026. Lynx finished first at 164.05 ms, and five teams go through to the finals on 20 December 2026.",
+    "Final standings from Ascent 2026 Round 2, the team implementation round held on 6 December 2026. Lynx finished first at 164.05 ms. Individual results and finals selection are available through the certificate portal.",
   eyebrow: "Ascent 2026 · Round 2",
   title: "Team implementation results",
   lede: "Ascent Round 2 was a team implementation round held on 6 December 2026. Twenty five teams split one C++ project four ways, and a team was ranked only once all four parts passed the shared integration suite on the team's own code.",
   congratulations:
-    "Congratulations to every team that put a complete project together under the clock, and to the five teams going through to the codebase finale.",
-  standingsTitle: "Final standings",
+    "Congratulations to every team that put a complete project together under the clock, and to the selected finalists meeting on 20 December 2026.",
+  standingsTitle: "Team timing standings",
   method:
     "Each team's best accepted revision was re-measured after the round over 100 timed repetitions on identical hardware, against the same input, built entirely from the team's own four parts. The figure shown for each team is the median of those 100 repetitions, and the spread is their interquartile range.",
   qualifiedNote:
-    "Five teams qualify directly. Everyone else who finished a part is considered for individual selection, which is announced separately.",
+    "These standings compare team timings. Check your individual rank and finals selection in the certificate portal using your registered email.",
   badges: {
-    finale: "Through to the finale",
-    qualified: "Qualified",
-    individual: "Considered for individual selection",
+    finale: "Top-five team timing",
+    qualified: "Top-five team timing",
+    individual: "Team timing result",
   },
   teams: [
     {

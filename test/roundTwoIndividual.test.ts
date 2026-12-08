@@ -11,12 +11,12 @@ describe("Round 2 individual results", () => {
     const results = parseRoundTwoIndividual(csv);
     expect(results.size).toBe(84);
     const first = results.get("saurabh-kumar")!;
-    expect(first).toMatchObject({ rank: 1, team: "Lynx", part: 3, outcome: "accepted", teamStanding: { rank: 1, qualified: true } });
-    expect(results.get("deeptam-bhar")!.teamStanding).toEqual({ rank: 6, qualified: false });
+    expect(first).toEqual({ username: "saurabh-kumar", rank: 1, teamStanding: { team: "Lynx", rank: 1, qualified: true } });
+    expect(results.get("deeptam-bhar")!.teamStanding).toEqual({ team: "Cancer", rank: 6, qualified: false });
     expect(results.get("vanshika-garg")!.teamStanding).toBeNull();
     // Duplicate names resolve to the semifinalist's own Round 1 username.
-    expect(results.get("tanmay-gupta")!.team).toBe("Draco");
-    expect(results.get("aditya-kumar-2")!.team).toBe("Knights");
+    expect(results.get("tanmay-gupta")!.teamStanding?.team).toBe("Draco");
+    expect(results.get("aditya-kumar-2")!.rank).toBe(43);
     for (const result of results.values()) {
       expect(isRoundTwoIndividualResponse({ result, totalParticipants: results.size })).toBe(true);
     }
@@ -24,11 +24,11 @@ describe("Round 2 individual results", () => {
 
   it("rejects a response whose team rank does not match the published standings", async () => {
     const { parseRoundTwoIndividual } = await import("@/lib/roundTwoIndividualData");
-    const result = { ...parseRoundTwoIndividual(csv).get("saurabh-kumar")!, teamStanding: { rank: 2, qualified: true } };
+    const result = { ...parseRoundTwoIndividual(csv).get("saurabh-kumar")!, teamStanding: { team: "Lynx", rank: 2, qualified: true } };
     expect(isRoundTwoIndividualResponse({ result, totalParticipants: 84 })).toBe(false);
   });
 
-  it("keeps names and internal notes out of the published data", () => {
-    expect(csv.split("\n")[0]).not.toMatch(/summary|circumstance/);
+  it("publishes ranks only", () => {
+    expect(csv.split("\n")[0]).toBe("rank,name,username,team");
   });
 });

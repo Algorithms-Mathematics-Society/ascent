@@ -330,6 +330,17 @@
   body:has(.ascent-results) { background: white; }
 }
 
+/* Print only the result card when saving a Round 2 individual result. */
+@media print {
+  body:has([data-r2-card]) { background: white; }
+  body:has([data-r2-card]) * { visibility: hidden; }
+  body:has([data-r2-card]) [data-r2-card],
+  body:has([data-r2-card]) [data-r2-card] * { visibility: visible; }
+  body:has([data-r2-card]) [data-r2-card] { position: absolute; inset: 0 0 auto 0; margin: 0 auto; max-width: 720px; }
+  body:has([data-r2-card]) footer,
+  body:has([data-r2-card]) main > section:not(#your-result) { display: none !important; }
+}
+
 @media print, (prefers-reduced-motion: reduce) {
   [data-result-celebration] { display: none !important; }
 }

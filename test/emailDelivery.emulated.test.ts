@@ -236,8 +236,23 @@ describe("durable email delivery with real Firestore and mocked Resend", () => {
 
   it("backfills old reminder records once and excludes simultaneous workers", async () => {
     await adminDb.collection("registration_reminders").doc("legacy").set({ email: "legacy@example.test" });
-    const results = await Promise.all([processEmailQueue(), processEmailQueue()]);
-    expect(results.filter(result => result.busy)).toHaveLength(1);
+    let releaseDelivery!: () => void;
+    let deliveryStarted!: () => void;
+    const started = new Promise<void>(resolve => { deliveryStarted = resolve; });
+    const blocked = new Promise<void>(resolve => { releaseDelivery = resolve; });
+    send.mockImplementationOnce(async () => {
+      deliveryStarted();
+      await blocked;
+      return { data: { id: "mock-provider-id" }, error: null };
+    });
+    const first = processEmailQueue();
+    try {
+      await started;
+      expect((await processEmailQueue()).busy).toBe(true);
+    } finally {
+      releaseDelivery();
+      await first;
+    }
     await processEmailQueue();
     expect((await adminDb.collection(EMAIL_OUTBOX).count().get()).data().count).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
@@ -289,8 +304,8 @@ describe("candidate status without accounts", () => {
     const response = await readStatus(new NextRequest("https://ascent.example.test/api/register/status", { headers: { cookie } }));
     expect(response.headers.get("cache-control")).toContain("no-store");
     const result = await response.json();
-    expect(result.entry).toMatchObject({ reference: "ASC-TEST12", state: "RECEIVED", qualificationPath: "QUALIFIER", collegeVerified: false });
-    expect(Object.keys(result.entry).sort()).toEqual(["collegeVerified", "qualificationPath", "reference", "roundOneDate", "state"]);
+    expect(result.entry).toMatchObject({ reference: "ASC-TEST12", state: "RECEIVED", qualificationPath: "AUTO" });
+    expect(Object.keys(result.entry).sort()).toEqual(["qualificationPath", "reference", "roundOneDate", "state"]);
     expect(JSON.stringify(result)).not.toContain("student@example.test");
     expect((await readStatus(new NextRequest("https://ascent.example.test/api/register/status"))).status).toBe(401);
     expect((await closeStatus(new NextRequest("https://ascent.example.test/api/register/status/session", { method: "DELETE", headers: { origin: "https://ascent.example.test" } }))).headers.get("set-cookie")).toContain("Max-Age=0");
@@ -308,7 +323,7 @@ describe("candidate status without accounts", () => {
     expect((await exchangeStatusLink(statusRequest({ token }))).status).toBe(401);
     expect(await getCandidateStatus(session)).toBeNull();
   });
-  it("reports review, decisions and verified qualification without private review notes", async () => {
+  it("reports review, decisions and qualification without private review notes", async () => {
     await seedStatus();
     const session = signStatusToken("session", "student", sha256("student@example.test")).token;
     await adminDb.collection("admin_registration_operations").doc("student").set({ revision: 1, reason: "Private concern", tags: ["HIGH_PRIORITY"] });
@@ -316,7 +331,7 @@ describe("candidate status without accounts", () => {
     for (const decision of ["APPROVED", "WAITLISTED", "REJECTED"]) {
       await adminDb.collection("applications").doc("student").update({ admin_decision: decision, college_verification_status: "VERIFIED" });
       const entry = await getCandidateStatus(session);
-      expect(entry).toMatchObject({ state: decision, qualificationPath: "AUTO", collegeVerified: true });
+      expect(entry).toMatchObject({ state: decision, qualificationPath: "AUTO" });
       expect(JSON.stringify(entry)).not.toContain("Private concern");
     }
     await adminDb.collection("applications").doc("student").update({ state: "WITHDRAWN" });

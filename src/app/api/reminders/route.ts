@@ -8,12 +8,17 @@ import { requestHasSameOrigin } from "@/lib/adminSecurity";
 import { adminDb, adminServerTimestamp } from "@/lib/firebaseAdmin";
 import logger, { genReqId } from "@/lib/logger";
 import { consumeSlidingWindow, sha256 } from "@/lib/rateLimit";
+import { BoundedKeyedQueue } from "@/lib/keyedQueue";
 import { normalizeEmail } from "@/lib/validators";
 
 export const runtime = "nodejs";
 const WINDOW_MS = 60 * 60 * 1000;
 // Allow shared campus networks while bounding abuse per IP.
 const MAX_REQUESTS = 120;
+// Serialize only the short admission transaction for a local campus burst.
+// Firestore remains authoritative across instances; remote instances can still contend.
+// Include active work in the bound and reject excess before running any operation.
+const admissions = new BoundedKeyedQueue(500, MAX_REQUESTS);
 
 function reply(body: Record<string, unknown>, status = 200) {
   return NextResponse.json(body, {
@@ -64,8 +69,10 @@ export async function POST(request: NextRequest) {
   try {
     // Keep the shared-IP admission transaction short. Saving independent
     // reminder/email records must not extend the lock held by a campus network.
-    const limit = await consumeSlidingWindow(adminDb, "_rate_limits_reminders", sha256(ip), MAX_REQUESTS, WINDOW_MS);
-    if (limit.overLimit) return reply({ error: "Too many requests. Please try again in an hour." }, 429);
+    const admission = await admissions.run(sha256(ip), () =>
+      consumeSlidingWindow(adminDb, "_rate_limits_reminders", sha256(ip), MAX_REQUESTS, WINDOW_MS));
+    if (admission.busy) return reply({ error: "Reminder requests are busy. Please try again." }, 503);
+    if (admission.value.overLimit) return reply({ error: "Too many requests. Please try again in an hour." }, 429);
     await adminDb.runTransaction(async (transaction) => {
       const reminder = await transaction.get(reminderRef);
       if (!reminder.exists) {

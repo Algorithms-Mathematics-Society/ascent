@@ -14,7 +14,7 @@ vi.hoisted(() => {
 vi.mock("@/lib/botProtection", () => ({ verifyBot: vi.fn(async () => ({ ok: true })) }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn, revalidateTag: vi.fn(), revalidatePath: vi.fn() }));
-vi.mock("@/lib/registrationLaunch", async (importOriginal) => ({ ...(await importOriginal<typeof import("../src/lib/registrationLaunch")>()), registrationHasOpened: () => true }));
+vi.mock("@/lib/registrationLaunch", async (importOriginal) => ({ ...(await importOriginal<typeof import("../src/lib/registrationLaunch")>()), registrationHasOpened: () => true, REGISTRATION_CLOSED: false }));
 vi.mock("@/lib/adminAuth", () => ({ verifyAdminSessionValue: async () => ({ uid: "test-owner", email: "owner@example.test", role: "OWNER" }) }));
 vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() }, genReqId: () => "test", maskEmail: () => "masked" }));
 
@@ -65,7 +65,7 @@ describe("concurrent submissions against real Firestore transactions", () => {
     await adminDb.collection("applications").doc(id).set({ admin_decision: "PENDING" });
     await adminDb.collection("pii").doc(id).set({ email: "test@example.test", legal_name: "Test Student" });
     expect((await decision(decisionRequest({ decision: "APPROVED", expectedDecision: "PENDING" }), { params: { id } })).status).toBe(200);
-    expect((await decision(decisionRequest({ decision: "REJECTED", expectedDecision: "APPROVED", reason: "Corrected after review" }), { params: { id } })).status).toBe(200);
+    expect((await decision(decisionRequest({ decision: "REJECTED", expectedDecision: "APPROVED", expectedRevision: 1, reason: "Corrected after review" }), { params: { id } })).status).toBe(200);
     expect((await adminDb.collection("applications").doc(id).get()).data()?.admin_decision).toBe("REJECTED");
   });
 

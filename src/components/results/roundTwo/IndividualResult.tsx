@@ -1,18 +1,46 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, ArrowUpRight, Download, Loader2, Search, Trophy } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Download, Linkedin, Loader2, Search, Trophy } from "lucide-react";
+import { SITE_ORIGIN } from "@/content/site";
 import { normalizeResultUsername } from "@/lib/results";
 import { isRoundTwoIndividualResponse, type RoundTwoIndividualResponse } from "@/lib/roundTwoIndividual";
 import ConstellationPlate from "./ConstellationPlate";
 import TeamBadge from "./TeamBadge";
 
+const LINKEDIN_URL = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`${SITE_ORIGIN}/results/round-2`)}`;
 const ORDINAL = ["", "first", "second", "third", "fourth", "fifth", "sixth"];
 
 function Card({ data, onReset }: { data: RoundTwoIndividualResponse; onReset: () => void }) {
   const r = data.result;
   const heading = useRef<HTMLHeadingElement>(null);
   const team = r.teamStanding;
+  const usernameRef = useRef<HTMLParagraphElement>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [status, setStatus] = useState("");
+
+  async function download() {
+    if (downloading) return;
+    setDownloading(true); setStatus("");
+    try {
+      const family = (el: Element | null, fallback: string) => (el ? getComputedStyle(el).fontFamily : "") || fallback;
+      const fonts = {
+        display: family(heading.current, "Georgia, serif"),
+        mono: family(usernameRef.current, "monospace"),
+        sans: family(document.body, "Arial, sans-serif"),
+      };
+      const { createRoundTwoShareCard, roundTwoCardFilename } = await import("@/lib/roundTwoShareCard");
+      const blob = await createRoundTwoShareCard(data, fonts);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = roundTwoCardFilename(r.rank);
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setStatus("Your result card is saved as a PNG. Attach it to your LinkedIn post.");
+    } catch {
+      setStatus("We couldn’t create the image. Please try again.");
+    } finally { setDownloading(false); }
+  }
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -28,7 +56,7 @@ function Card({ data, onReset }: { data: RoundTwoIndividualResponse; onReset: ()
         </div>
         <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between print:flex-row print:items-end print:justify-between">
           <div className="min-w-0">
-            <p className="break-all font-mono text-sm text-ascent-gold print:text-ascent-gold-ink">{r.username}</p>
+            <p ref={usernameRef} className="break-all font-mono text-sm text-ascent-gold print:text-ascent-gold-ink">{r.username}</p>
             <h3 ref={heading} tabIndex={-1} id="individual-result-title" className="mt-2 font-display text-3xl font-semibold leading-tight tracking-[-0.02em] focus:outline-none sm:text-4xl">
               Your Round 2 rank.
             </h3>
@@ -68,13 +96,18 @@ function Card({ data, onReset }: { data: RoundTwoIndividualResponse; onReset: ()
         <p className="text-xs leading-5 text-ascent-muted">Your rank is shown exactly as published in the Round 2 individual standings.</p>
 
         <div className="flex flex-wrap gap-3 print:hidden">
-          <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-control border border-ascent-border-strong px-4 text-sm font-semibold text-ascent-ink hover:bg-ascent-surface-subtle">
-            <Download size={16} aria-hidden="true" /> Print / save result
+          <button type="button" onClick={download} disabled={downloading} className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ascent-brand px-4 text-sm font-semibold text-ascent-on-brand hover:bg-ascent-brand-hover disabled:opacity-70">
+            {downloading ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+            {downloading ? "Creating image…" : "Download result card"}
           </button>
+          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-ascent-border-strong px-4 text-sm font-semibold text-ascent-ink hover:bg-ascent-surface-subtle">
+            <Linkedin size={16} aria-hidden="true" /> Share on LinkedIn<span className="sr-only"> (opens in a new tab)</span>
+          </a>
           <button type="button" onClick={onReset} className="inline-flex min-h-11 items-center gap-2 rounded-control px-4 text-sm font-semibold text-ascent-brand underline-offset-4 hover:underline">
             Check another username <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
+        <p role="status" className="text-sm text-ascent-muted">{status}</p>
       </div>
     </article>
   );

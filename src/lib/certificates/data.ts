@@ -20,6 +20,7 @@ export const CERTIFICATE_RECIPIENTS = "certificate_recipients";
 export const CERTIFICATE_FILE_CHUNKS = "certificate_file_chunks";
 export const CERTIFICATE_CODES = "certificate_codes";
 export const ROUND2_CERTIFICATE_RECIPIENTS = "round2_certificate_recipients";
+export const FINALIST_CARD_RECIPIENTS = "finalist_card_recipients";
 const MAX_CHUNKS = 8;
 // Vercel caps a function response body at 4.5MB; the whole file is one response.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -123,6 +124,66 @@ export function parseRound2Recipient(data: Record<string, unknown> | undefined):
   if (!recipient || recipient.rank > 97 || (data.tier === "finalist") !== (recipient.rank <= 30)) return null;
   if (!recipient.fileId.startsWith(`ascent-2026-r2-${String(recipient.rank).padStart(3, "0")}-`)) return null;
   return { ...recipient, tier: data.tier, team: data.team };
+}
+
+export function finalistCardFilename(name: string) {
+  return `Ascent-26-Finalist-Card-${certificateNameSlug(name)}.png`;
+}
+
+export function parseFinalistCardRecipient(data: Record<string, unknown> | undefined): CertificateRecipient | null {
+  if (!data || data.round !== 2 || data.asset_type !== "finalist_card" || data.tier !== "finalist" || typeof data.team !== "string" || !data.team.trim() || data.team.length > 200) return null;
+  const recipient = parseRecipient({ ...data, round: 1 });
+  if (!recipient || recipient.rank > 30 || !recipient.fileId.startsWith(`ascent-2026-card-${String(recipient.rank).padStart(3, "0")}-`)) return null;
+  return { ...recipient, tier: "finalist", team: data.team };
+}
+
+export function finalistCardMatchesCertificate(card: CertificateRecipient | null, certificate: CertificateRecipient | null): boolean {
+  return !!card && !!certificate && certificate.tier === "finalist"
+    && card.rank === certificate.rank && card.name === certificate.name
+    && card.team === certificate.team && card.verificationCode === certificate.verificationCode;
+}
+
+const finalistCardCache = new Map<string, { recipient: CertificateRecipient; expires: number }>();
+const finalistCardReads = new Map<string, Promise<CertificateRecipient | null>>();
+async function getCachedFinalistCardRecipient(emailHash: string): Promise<CertificateRecipient | null> {
+  if (!/^[a-f0-9]{64}$/.test(emailHash)) return null;
+  const cached = finalistCardCache.get(emailHash);
+  if (cached && cached.expires > Date.now()) return cached.recipient;
+  finalistCardCache.delete(emailHash);
+  const pending = finalistCardReads.get(emailHash);
+  if (pending) return pending;
+  const read = adminDb.collection(FINALIST_CARD_RECIPIENTS).doc(emailHash).get().then(snapshot => {
+    const recipient = parseFinalistCardRecipient(snapshot.data());
+    if (recipient) {
+      finalistCardCache.set(emailHash, { recipient, expires: Date.now() + 60_000 });
+      if (finalistCardCache.size > 500) finalistCardCache.delete(finalistCardCache.keys().next().value!);
+    }
+    return recipient;
+  }).finally(() => { if (finalistCardReads.get(emailHash) === read) finalistCardReads.delete(emailHash); });
+  finalistCardReads.set(emailHash, read);
+  return read;
+}
+
+/** Download eligibility is fresh: cached metadata must never grant access after a finalist changes. */
+export async function getCurrentFinalistCardRecipient(emailHash: string): Promise<CertificateRecipient | null> {
+  if (!/^[a-f0-9]{64}$/.test(emailHash)) return null;
+  const [certificate, card] = await Promise.all([
+    adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash).get(),
+    adminDb.collection(FINALIST_CARD_RECIPIENTS).doc(emailHash).get(),
+  ]);
+  const recipient = parseFinalistCardRecipient(card.data());
+  return finalistCardMatchesCertificate(recipient, parseRound2Recipient(certificate.data())) ? recipient : null;
+}
+
+/** Optional card metadata never prevents the existing certificate from loading. */
+export async function buildRound2CertificateSummary(emailHash: string, recipient: CertificateRecipient): Promise<CertificateSummary> {
+  const summary = buildCertificateSummary(recipient);
+  if (recipient.tier !== "finalist") return summary;
+  try {
+    const card = await getCachedFinalistCardRecipient(emailHash);
+    if (finalistCardMatchesCertificate(card, recipient)) summary.finalistCard = { filename: finalistCardFilename(recipient.name) };
+  } catch { /* An optional asset outage does not break certificate access. */ }
+  return summary;
 }
 
 const round2CertificateCache = new Map<string, { recipient: CertificateRecipient; expires: number }>();
@@ -252,7 +313,7 @@ export async function portalResultsForSession(
   if (!recipient && !round2 && !round2Certificate) return null;
   return {
     certificate: recipient ? buildCertificateSummary(recipient) : null,
-    round2Certificate: round2Certificate ? buildCertificateSummary(round2Certificate) : null,
+    round2Certificate: round2Certificate ? await buildRound2CertificateSummary(claims.emailHash, round2Certificate) : null,
     round2: round2 ? buildRound2Summary(round2, !recipient) : null,
   };
 }
@@ -323,6 +384,8 @@ export function clearCertificateCaches() {
   clearRound2Cache();
   round2CertificateCache.clear();
   round2CertificateReads.clear();
+  finalistCardCache.clear();
+  finalistCardReads.clear();
 }
 
 async function readCertificateFile(

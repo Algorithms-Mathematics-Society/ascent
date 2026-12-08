@@ -12,13 +12,14 @@ import { startCertificateImage } from '${rootPath}/src/components/certificates/c
 const job = startCertificateImage({url:'/api/certificates/download?cert=round2'});
 const root = createRoot(document.getElementById('root'));
 window.cancelCertificate = () => { root.unmount(); job.dispose(); };
-root.render(<CertificateReady summary={{name:'Test Person',rank:43,tier:'round2',verificationCode:'TEST-CODE',verifyUrl:'/verify/TEST-CODE',filename:'test-certificate.png',issuedOn:'9 December 2026'}} image={job} onAnnounce={message=>{window.lastAnnouncement=message}} />);
+window.renderCertificate = (extra = {}) => root.render(<CertificateReady summary={{name:'Test Person',rank:43,tier:'round2',verificationCode:'TEST-CODE',verifyUrl:'/verify/TEST-CODE',filename:'test-certificate.png',issuedOn:'9 December 2026',...extra}} image={job} onAnnounce={message=>{window.lastAnnouncement=message}} />);
+window.renderCertificate();
 `;
 (async () => {
   const bundle = await build({stdin:{contents:fixture,resolveDir:rootPath,loader:'tsx'},bundle:true,write:false,jsx:'automatic',define:{'process.env.NODE_ENV':'"development"'},plugins:[{name:'stub-next-link',setup(b){b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export default function Link(){return null}'}));}}]});
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
-  let serverDownloads = 0;
-  const server = http.createServer((req,res) => {if(req.url.startsWith('/api/certificates/download')){serverDownloads++;res.setHeader('Content-Type','image/png');res.setHeader('Content-Disposition','attachment; filename="test-certificate.png"');res.end(png);return;}res.setHeader('Content-Type',req.url === '/bundle.js' ? 'application/javascript' : 'text/html');res.end(req.url === '/bundle.js' ? bundle.outputFiles[0].text : '<div id="root"></div><script src="/bundle.js"></script>');});
+  let serverDownloads = 0, finalistDownloads = 0;
+  const server = http.createServer((req,res) => {if(req.url.startsWith('/api/certificates/download')){serverDownloads++;if(req.url.includes('cert=finalist-card'))finalistDownloads++;res.setHeader('Content-Type','image/png');res.setHeader('Content-Disposition','attachment; filename="test-certificate.png"');res.end(png);return;}res.setHeader('Content-Type',req.url === '/bundle.js' ? 'application/javascript' : 'text/html');res.end(req.url === '/bundle.js' ? bundle.outputFiles[0].text : '<div id="root"></div><script src="/bundle.js"></script>');});
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const browser = await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.CHROMIUM_EXECUTABLE_PATH} : {})});
   try {
@@ -63,5 +64,32 @@ root.render(<CertificateReady summary={{name:'Test Person',rank:43,tier:'round2'
       await page.close();
       console.log('PASS: pending certificate download '+scenario);
     }
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.getByRole('link',{name:'Download certificate (PNG)',exact:true}).waitFor();
+    await page.evaluate(()=>window.renderCertificate({tier:'finalist',finalistCard:{filename:'test-certificate.png'}}));
+    const action=page.getByRole('link',{name:'Download finalist card (PNG)',exact:true});
+    await action.waitFor();
+    await page.waitForTimeout(100);
+    assert.equal(finalistDownloads,0,'finalist cards must not be prefetched');
+    const cardDownload=page.waitForEvent('download');
+    await action.click();
+    const card=await cardDownload;
+    assert.equal(await card.failure(),null);
+    assert.equal(card.suggestedFilename(),'test-certificate.png');
+    assert.equal(finalistDownloads,1);
+    for (const extra of [
+      {tier:'round2',finalistCard:{filename:'card.png'}},
+      {tier:undefined,finalistCard:{filename:'card.png'}},
+      {tier:'finalist',finalistCard:{filename:5}},
+      {tier:'finalist',finalistCard:undefined},
+    ]) {
+      await page.evaluate(extra=>window.renderCertificate(extra),extra);
+      await action.waitFor({state:'detached'});
+      assert.equal(finalistDownloads,1);
+    }
+    await page.close();
+    console.log('PASS: finalist card downloads only on click; unavailable, malformed and nonfinalist actions absent');
   } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

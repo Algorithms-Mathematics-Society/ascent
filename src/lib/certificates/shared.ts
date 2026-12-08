@@ -14,6 +14,7 @@ export type CertificateSummary = {
   issuedOn: string;
   tier?: "finalist" | "round2";
   team?: string;
+  finalistCard?: { filename: string };
 };
 
 export const ROUND2_OUTCOMES = [

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import logger, { genReqId } from "@/lib/logger";
-import { buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, getRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
+import { finalistCardFilename, getCurrentFinalistCardRecipient, buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, getRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
 import { CERTIFICATE_COOKIE, verifyCertificateSession } from "@/lib/certificates/tokens";
 
 export const runtime = "nodejs";
@@ -28,12 +28,12 @@ export async function GET(request: NextRequest) {
   const actorId = claims.emailHash.slice(0, 16);
   try {
     const cert = request.nextUrl.searchParams.get("cert");
-    if (cert && cert !== "round2") return reply({ error: "Unknown certificate." }, 400);
-    const recipient = await (cert === "round2" ? getRound2CertificateRecipient : getCachedCertificateRecipient)(claims.emailHash);
+    if (cert && cert !== "round2" && cert !== "finalist-card") return reply({ error: "Unknown certificate." }, 400);
+    const recipient = await (cert === "finalist-card" ? getCurrentFinalistCardRecipient : cert === "round2" ? getRound2CertificateRecipient : getCachedCertificateRecipient)(claims.emailHash);
     // A valid session without a certificate (a Round 2 result only).
     if (!recipient) return reply({ error: "No certificate is available for this account." }, 404);
     const file = await loadCertificateFile(recipient);
-    const { filename } = buildCertificateSummary(recipient);
+    const filename = cert === "finalist-card" ? finalistCardFilename(recipient.name) : buildCertificateSummary(recipient).filename;
     const disposition = inline ? "inline" : "attachment";
     // A view over the same memory: no second copy of the file.
     return new NextResponse(new Uint8Array(file.buffer, file.byteOffset, file.byteLength) as unknown as BodyInit, {

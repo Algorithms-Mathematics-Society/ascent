@@ -10,8 +10,8 @@ The default app URL is `http://127.0.0.1:3100`; override with `RESULTS_BASE_URL`
 | `results.cjs` | Round 1 lookup, selection boundary, downloads, print, sharing, errors, responsive layouts |
 | `resultsResilience.cjs` | Wrong-user responses, optional chunk failures, recovery |
 | `round2Results.cjs` | Round 2 lookup, finalist boundary, downloads, focus, mobile, public certificate verification |
-| `certificateDownload.cjs` | Isolated hydrated pending-download reuse, repeated clicks, failure fallback and cancellation |
-| `certificates.cjs` | OTP redemption, both certificate rounds, result-only and certificate-only users, session restore, byte-checked downloads, mobile, failed previews, sign-out and blob cleanup, OTP replay |
+| `certificateDownload.cjs` | Isolated hydrated pending-download reuse, repeated clicks, failure fallback, cancellation and on-demand finalist card visibility |
+| `certificates.cjs` | OTP redemption, both certificate rounds, result-only and certificate-only users, session restore, byte-checked downloads, mobile, failed previews, finalist-only card downloads without preloading, sign-out and blob cleanup, OTP replay |
 | `adminDecisionCorrection.cjs` | Isolated decision-correction component with mocked requests |
 | `adminDecisionFeedback.cjs` | Isolated admin feedback and bulk-control components with mocked requests |
 
@@ -50,7 +50,9 @@ SITE_URL=http://127.0.0.1:3100
 
 Pass `FIRESTORE_EMULATOR_HOST` and `FIREBASE_PROJECT_ID` with the same values to
 the certificate harness. No real email is sent. Do not deploy this test build
-or use this fixture secret in production. Browser screenshots are written to
+or use this fixture secret in production. Set `FINALIST_CARD_FIXTURE` to a local
+PNG path to exercise a real-size, multi-chunk card download with synthetic
+recipient metadata; otherwise the harness uses a tiny PNG. Browser screenshots are written to
 `/tmp/ascent-certificate-regression` and `/tmp/ascent-results-qa`.
 
 ## Separate importer integration
@@ -62,10 +64,15 @@ suite. Start a separate disposable Firestore emulator on `127.0.0.1:8287`, then:
 VITEST_IMPORT_EMULATOR=true \
 FIREBASE_PROJECT_ID=demo-ascent-import-review \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8287 \
-npx vitest run test/importRound2.emulated.test.ts --no-file-parallelism
+npx vitest run test/importRound2.emulated.test.ts test/importFinalistCards.emulated.test.ts --no-file-parallelism
 ```
 
 It clears only its explicitly guarded demo project and creates synthetic
 fixtures in a temporary directory. It tests actual CLI imports, reruns,
 corruption/missing files, stale ownership, tier/edition isolation, identity
 mismatch, and project guards. Stop each test emulator by its own PID when done.
+
+Finalist cards use `npm run cards:import-finalists` (dry run by default). Private
+inputs live under `finals-email/finalist-cards/png`; commit/verify require the
+explicit project guard and matching existing Round 2 finalist certificates.
+Card imports never replace certificate records or their file chunks.

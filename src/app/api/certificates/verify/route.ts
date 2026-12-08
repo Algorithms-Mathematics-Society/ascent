@@ -7,7 +7,7 @@ import logger, { genReqId } from "@/lib/logger";
 import { clientIp } from "@/lib/botProtection";
 import { normalizeEmail } from "@/lib/validators";
 import { certificateVerifyIpWindow, redeemCertificateCode } from "@/lib/certificates/codes";
-import { buildCertificateSummary, rememberRound2CertificateRecipient, rememberCertificateRecipient } from "@/lib/certificates/data";
+import { buildRound2CertificateSummary, buildCertificateSummary, rememberRound2CertificateRecipient, rememberCertificateRecipient } from "@/lib/certificates/data";
 import { buildRound2Summary, rememberRound2Result } from "@/lib/certificates/round2";
 import {
   CERTIFICATE_COOKIE, CERTIFICATE_SESSION_TTL_SECONDS, certificateKey, normalizeCertificateCode, signCertificateSession,
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     const session = signCertificateSession(emailHash);
     const response = reply({
       ok: true,
-      round2Certificate: round2Certificate ? buildCertificateSummary(round2Certificate) : null,
+      round2Certificate: round2Certificate ? await buildRound2CertificateSummary(emailHash, round2Certificate) : null,
       certificate: result.recipient ? buildCertificateSummary(result.recipient) : null,
       round2: result.round2 ? buildRound2Summary(result.round2, !result.recipient) : null,
     });

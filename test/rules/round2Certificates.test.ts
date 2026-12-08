@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await environment?.cleanup(); });
 
-describe.each(["round2_results", "round2_certificate_recipients", "certificate_file_chunks"])("%s stays server-only", name => {
+describe.each(["round2_results", "round2_certificate_recipients", "finalist_card_recipients", "certificate_file_chunks"])("%s stays server-only", name => {
   it("denies reads, listing, writes, and deletion to anonymous, signed-in, and admin clients", async () => {
     await environment.withSecurityRulesDisabled(async context => {
       await setDoc(doc(context.firestore(), name, "fixture"), { private: true });

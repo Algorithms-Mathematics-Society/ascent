@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { ROUND_ONE_SELECTION_COUNT } from "@/lib/results";
-import type { CertificateSummary } from "./certificateRequest";
+import { finalistCardFilename, type CertificateSummary } from "./certificateRequest";
 import type {
   CertificateImageJob,
   CertificateImageState,
@@ -82,6 +82,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
     const [imageBroken, setImageBroken] = useState(false);
     const [copied, setCopied] = useState(false);
     const [pendingDownload, setPendingDownload] = useState<CertificateImageJob | null>(null);
+    const finalistFilename = finalistCardFilename(summary);
     const fallbackUrl = `/api/certificates/download${summary.tier ? "?cert=round2" : ""}`;
     const copyTimer = useRef<number>();
     const imageElement = useRef<HTMLImageElement>(null);
@@ -241,6 +242,20 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
             <Download size={18} aria-hidden="true" /> {pendingDownload ? "Preparing certificate…" : "Download certificate (PNG)"}
           </Button>
         </div>
+
+        {finalistFilename ? (
+          <div className="mt-3">
+            <Button
+              href="/api/certificates/download?cert=finalist-card"
+              download={finalistFilename}
+              variant="secondary"
+              size="lg"
+              className="w-full sm:w-auto"
+            >
+              <Download size={18} aria-hidden="true" /> Download finalist card (PNG)
+            </Button>
+          </div>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
           <button type="button" onClick={copyLink} className={secondaryLink}>

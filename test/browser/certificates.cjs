@@ -17,10 +17,12 @@ const secret = 'browser-regression-only-secret-at-least-32-chars';
 const key = createHmac('sha256', secret).update('ascent-certificate-portal-v1').digest();
 const hash = value => createHash('sha256').update(value).digest('hex');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM1sAAAAASUVORK5CYII=', 'base64');
+const cardPng = process.env.FINALIST_CARD_FIXTURE ? readFileSync(process.env.FINALIST_CARD_FIXTURE) : png;
+assert.ok(cardPng.length <= 4 * 1024 * 1024);
 initializeApp({ projectId: 'demo-ascent-browser' });
 const db = getFirestore();
 const artifactDir = '/tmp/ascent-certificate-regression';
-async function seed(id, { r1, r2, result, finalist }) {
+async function seed(id, { r1, r2, result, finalist, card }) {
  const email = `${id}@example.test`, emailHash = hash(email);
  const name = 'Browser Test Participant';
  for (const round of [1, 2]) {
@@ -29,6 +31,11 @@ async function seed(id, { r1, r2, result, finalist }) {
   const fileId = `ascent-2026-r${round}-${String(rank).padStart(3, '0')}-${hash(png).slice(0, 12)}`;
   await db.collection(round === 1 ? 'certificate_recipients' : 'round2_certificate_recipients').doc(emailHash).set({edition:'ascent-2026',round,rank,name,verification_code:'ABCD-EFGH',file_id:fileId,file_bytes:png.length,file_sha256:hash(png),chunk_count:1,content_type:'image/png',...(round===2?{tier:finalist?'finalist':'round2',team:'Test Team'}:{})});
   await db.collection('certificate_file_chunks').doc(`${fileId}_0`).set({file_id:fileId,index:0,data:png});
+ }
+ if (card) {
+  const fileId=`ascent-2026-card-012-${hash(cardPng).slice(0,12)}`;
+  await db.collection('finalist_card_recipients').doc(emailHash).set({edition:'ascent-2026',round:2,tier:'finalist',asset_type:'finalist_card',rank:12,name,team:'Test Team',verification_code:'ABCD-EFGH',file_id:fileId,file_bytes:cardPng.length,file_sha256:hash(cardPng),chunk_count:Math.ceil(cardPng.length/1000000),content_type:'image/png'});
+  for(let index=0;index<Math.ceil(cardPng.length/1000000);index++) await db.collection('certificate_file_chunks').doc(`${fileId}_${index}`).set({file_id:fileId,index,data:cardPng.subarray(index*1000000,(index+1)*1000000)});
  }
  if (result) await db.collection('round2_results').doc(emailHash).set({edition:'ascent-2026',round:2,rank:finalist?12:43,total:97,name,team:'Test Team',part:2,outcome:'accepted',checks_passed:19,checks_total:19,score:123.45,standing:finalist?'finalist':'participant'});
  await db.collection('certificate_codes').doc(emailHash).set({code_hash:createHmac('sha256',key).update(`${emailHash}:123456`).digest('hex'),expires_at:Date.now()+600000,attempts:0,created_at:Date.now()});
@@ -41,6 +48,7 @@ async function seed(id, { r1, r2, result, finalist }) {
  const scenarios=[
   {id:'round1',r1:true}, {id:'result-only',result:true}, {id:'round2-only',r2:true},
   {id:'both',r1:true,r2:true,result:true}, {id:'finalist',r1:true,r2:true,result:true,finalist:true},
+  {id:'finalist-card',r1:true,r2:true,result:true,finalist:true,card:true},
   {id:'mobile',r1:true,r2:true,result:true,mobile:true}, {id:'preview-failure',r2:true,fallback:true},
  ];
  try {
@@ -82,6 +90,17 @@ async function seed(id, { r1, r2, result, finalist }) {
    }
    if(scenario.fallback) assert.equal(await buttons.first().getAttribute('href'),'/api/certificates/download?cert=round2');
    else assert.equal(downloads.length,count,'One PNG transfer shared by preview and download');
+   const cardButton=page.getByRole('link',{name:'Download finalist card (PNG)',exact:true});
+   assert.equal(await cardButton.count(),scenario.card?1:0);
+   assert.equal(downloads.filter(url=>url.includes('cert=finalist-card')).length,0,'Card must never preload');
+   if(scenario.card){
+    const promise=page.waitForEvent('download');await cardButton.click();const download=await promise;
+    assert.deepEqual(readFileSync(await download.path()),cardPng);
+    assert.equal(download.suggestedFilename(),'Ascent-26-Finalist-Card-Browser-Test-Participant.png');
+   }else{
+    const denied=await page.evaluate(async()=> (await fetch('/api/certificates/download?cert=finalist-card&disposition=inline')).status);
+    assert.equal(denied,404);
+   }
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await page.screenshot({path:`${artifactDir}/${scenario.id}.png`,fullPage:true});
    if(scenario.id==='both') await context.route('**/api/certificates/me',r=>r.fulfill({status:503,json:{error:'Temporary test outage.'}}),{times:1});
@@ -89,12 +108,14 @@ async function seed(id, { r1, r2, result, finalist }) {
    if(scenario.id==='both'){await page.getByRole('button',{name:'Try again',exact:true}).click();checks++;}
    await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();
    await page.waitForFunction(n=>document.querySelectorAll('img[src^="blob:"]').length===n,count);
+   assert.equal(await page.getByRole('link',{name:'Download finalist card (PNG)',exact:true}).count(),scenario.card?1:0);
    const cookies=await context.cookies();const session=cookies.find(c=>c.name==='ascent_certificate_session');
    assert.ok(session?.httpOnly);assert.equal(session.sameSite,'Strict');
    await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.getByLabel('Registered email',{exact:true}).waitFor();
    await page.waitForFunction(()=>window.blobAudit.created.every(u=>window.blobAudit.revoked.includes(u)));
    assert.equal((await context.request.get(`${base}/api/certificates/me`)).status(),401);
    assert.equal((await context.request.get(`${base}/api/certificates/download?cert=round2&disposition=inline`)).status(),401);
+   assert.equal((await context.request.get(`${base}/api/certificates/download?cert=finalist-card&disposition=inline`)).status(),401);
    const replay=await context.request.post(`${base}/api/certificates/verify`,{headers:{origin:base},data:{email:identity.email,code:'123456'}});
    assert.equal(replay.status(),401);
    assert.deepEqual(errors,[]);

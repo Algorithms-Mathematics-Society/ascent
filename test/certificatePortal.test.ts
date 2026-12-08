@@ -1159,3 +1159,105 @@ describe("Round 2 certificates", () => {
     for (const extra of [{ round: 1 }, { tier: "finalist" }, { team: "" }, { file_id: recipientDoc.file_id }, { file_bytes: 5000000 }, { rank: 98 }]) expect(parseRound2Recipient({ ...doc, ...extra })).toBeNull();
   });
 });
+
+describe("private finalist card downloads", () => {
+  const CARD = Buffer.concat([FILE, Buffer.from("finalist-card")]);
+  function seedFinalistCard() {
+    const certificate = { ...recipientDoc, round: 2, rank: 7, tier: "finalist", team: "Test Team", file_id: "ascent-2026-r2-007-cert12345678", chunk_count: 1 };
+    const card = { ...certificate, asset_type: "finalist_card", file_id: "ascent-2026-card-007-card12345678", file_bytes: CARD.length, file_sha256: createHash("sha256").update(CARD).digest("hex") };
+    mocks.store.set(`round2_certificate_recipients/${emailHash}`, certificate);
+    mocks.store.set(`finalist_card_recipients/${emailHash}`, card);
+    mocks.store.set(`certificate_file_chunks/${certificate.file_id}_0`, { file_id: certificate.file_id, index: 0, data: FILE });
+    mocks.store.set(`certificate_file_chunks/${card.file_id}_0`, { file_id: card.file_id, index: 0, data: CARD });
+    return { certificate, card };
+  }
+  it("adds matching metadata after OTP and /me while preserving the original certificate", async () => {
+    seedFinalistCard(); storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(verified.status).toBe(200);
+    const body = await verified.json();
+    expect(body.round2Certificate).toMatchObject({
+      filename: "Ascent-26-Finalist-Certificate-Kushal-Kumar-Putti.png",
+      finalistCard: { filename: "Ascent-26-Finalist-Card-Kushal-Kumar-Putti.png" },
+    });
+    const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
+    expect(await (await me(get("/api/certificates/me", cookie))).json()).toEqual(body);
+    const cardResponse = await download(get("/api/certificates/download?cert=finalist-card", cookie));
+    expect(cardResponse.status).toBe(200);
+    expect(cardResponse.headers.get("cache-control")).toBe("private, no-store");
+    expect(cardResponse.headers.get("content-disposition")).toContain("Finalist-Card-");
+    expect(Buffer.from(await cardResponse.arrayBuffer())).toEqual(CARD);
+    expect(Buffer.from(await (await download(get("/api/certificates/download?cert=round2", cookie))).arrayBuffer())).toEqual(FILE);
+  });
+  it("requires the session owner and never accepts a caller-selected identity", async () => {
+    seedFinalistCard();
+    expect((await download(get("/api/certificates/download?cert=finalist-card&disposition=inline"))).status).toBe(401);
+    const otherCookie = signCertificateSession("f".repeat(64)).token;
+    expect((await download(get(`/api/certificates/download?cert=finalist-card&emailHash=${emailHash}&rank=7`, otherCookie))).status).toBe(404);
+  });
+  it("does not grant card-only accounts login or session eligibility", async () => {
+    seedFinalistCard(); mocks.store.delete(`round2_certificate_recipients/${emailHash}`);
+    storeCode("123456");
+    expect((await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }))).status).toBe(401);
+    expect((await me(get("/api/certificates/me", signCertificateSession(emailHash).token))).status).toBe(401);
+  });
+  it.each([
+    { name: "Someone Else" }, { rank: 8, file_id: "ascent-2026-card-008-card12345678" },
+    { team: "Another Team" }, { verification_code: "ZZZZ-ZZZZ" },
+    { asset_type: "certificate" }, { tier: "round2" }, { edition: "ascent-2027" },
+    { round: 1 }, { file_id: "ascent-2026-r2-007-cert12345678" }, { file_bytes: 5_000_000 },
+  ])("hides and denies a mismatched or malformed card %j", async extra => {
+    const { card } = seedFinalistCard();
+    mocks.store.set(`finalist_card_recipients/${emailHash}`, { ...card, ...extra });
+    const cookie = signCertificateSession(emailHash).token;
+    const response = await me(get("/api/certificates/me", cookie));
+    expect(response.status).toBe(200);
+    expect((await response.json()).round2Certificate.finalistCard).toBeUndefined();
+    expect((await download(get("/api/certificates/download?cert=finalist-card", cookie))).status).toBe(404);
+  });
+  it("checks current eligibility even after card metadata and bytes were cached", async () => {
+    const { certificate } = seedFinalistCard();
+    const cookie = signCertificateSession(emailHash).token;
+    await me(get("/api/certificates/me", cookie));
+    expect((await download(get("/api/certificates/download?cert=finalist-card", cookie))).status).toBe(200);
+    mocks.store.set(`round2_certificate_recipients/${emailHash}`, { ...certificate, name: "Changed identity" });
+    expect((await download(get("/api/certificates/download?cert=finalist-card", cookie))).status).toBe(404);
+    mocks.store.set(`round2_certificate_recipients/${emailHash}`, certificate);
+    mocks.store.delete(`finalist_card_recipients/${emailHash}`);
+    expect((await download(get("/api/certificates/download?cert=finalist-card", cookie))).status).toBe(404);
+  });
+  it("fails closed on missing or corrupt card chunks", async () => {
+    const { card } = seedFinalistCard();
+    const cookie = signCertificateSession(emailHash).token;
+    mocks.store.delete(`certificate_file_chunks/${card.file_id}_0`);
+    expect((await download(get("/api/certificates/download?cert=finalist-card", cookie))).status).toBe(500);
+    mocks.store.set(`certificate_file_chunks/${card.file_id}_0`, { file_id: card.file_id, index: 0, data: Buffer.from("corrupt") });
+    expect((await download(get("/api/certificates/download?cert=finalist-card", cookie))).status).toBe(500);
+  });
+  it("caches card metadata briefly and shares concurrent reads", async () => {
+    seedFinalistCard();
+    const { buildRound2CertificateSummary, parseRound2Recipient } = await import("../src/lib/certificates/data");
+    const recipient = parseRound2Recipient(mocks.store.get(`round2_certificate_recipients/${emailHash}`))!;
+    await Promise.all([buildRound2CertificateSummary(emailHash, recipient), buildRound2CertificateSummary(emailHash, recipient)]);
+    const count = () => mocks.reads.filter(read => read === `get:finalist_card_recipients/${emailHash}`).length;
+    expect(count()).toBe(1);
+    await buildRound2CertificateSummary(emailHash, recipient);
+    expect(count()).toBe(1);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 60_001);
+    try { await buildRound2CertificateSummary(emailHash, recipient); expect(count()).toBe(2); }
+    finally { clock.mockRestore(); }
+  });
+  it("keeps certificate summaries usable when the optional card lookup fails", async () => {
+    const { certificate } = seedFinalistCard();
+    const { buildRound2CertificateSummary, parseRound2Recipient } = await import("../src/lib/certificates/data");
+    const original = mocks.db.collection;
+    const spy = vi.spyOn(mocks.db, "collection").mockImplementation(name => {
+      if (name === "finalist_card_recipients") throw new Error("unavailable");
+      return original(name);
+    });
+    try {
+      expect(await buildRound2CertificateSummary(emailHash, parseRound2Recipient(certificate)!)).toMatchObject({ tier: "finalist", filename: "Ascent-26-Finalist-Certificate-Kushal-Kumar-Putti.png" });
+    } finally { spy.mockRestore(); }
+  });
+});

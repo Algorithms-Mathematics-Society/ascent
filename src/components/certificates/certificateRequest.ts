@@ -26,12 +26,29 @@ export type PortalResults = {
 const TIMEOUT_MESSAGE = "This is taking longer than expected. Check your connection and try again.";
 const OFFLINE_MESSAGE = "We couldn’t connect. Check your connection and try again.";
 
+/** Only a finalist with valid optional card metadata receives a card action. */
+export function finalistCardFilename(summary: { tier?: unknown; finalistCard?: unknown }): string | null {
+  const card = summary.finalistCard;
+  if (summary.tier !== "finalist" || !card || typeof card !== "object") return null;
+  const filename = (card as Record<string, unknown>).filename;
+  return typeof filename === "string" && filename.trim().length > 0 ? filename : null;
+}
+
 export function isCertificateSummary(value: unknown): value is CertificateSummary {
   if (!value || typeof value !== "object") return false;
   const summary = value as Record<string, unknown>;
   return typeof summary.name === "string" && typeof summary.rank === "number"
     && typeof summary.verificationCode === "string" && typeof summary.verifyUrl === "string"
     && typeof summary.filename === "string" && typeof summary.issuedOn === "string";
+}
+
+/** A broken optional card must never prevent access to the certificate. */
+function certificateSummary(value: unknown): CertificateSummary | null {
+  if (!isCertificateSummary(value)) return null;
+  if (value.finalistCard === undefined || finalistCardFilename(value) !== null) return value;
+  const clean = { ...value };
+  delete clean.finalistCard;
+  return clean;
 }
 
 const ROUND2_STANDINGS = ["finalist", "reserve", "participant"];
@@ -60,9 +77,10 @@ export function isRound2Summary(value: unknown): value is Round2Summary {
  * neither is left.
  */
 export function portalResults(data: CertificateResponse): PortalResults | null {
-  const certificate = isCertificateSummary(data.certificate) ? data.certificate : null;
+  const certificate = certificateSummary(data.certificate);
   const round2 = isRound2Summary(data.round2) ? data.round2 : null;
-  const round2Certificate = isCertificateSummary(data.round2Certificate) && ["finalist", "round2"].includes(data.round2Certificate.tier ?? "") ? data.round2Certificate : null;
+  const round2Candidate = certificateSummary(data.round2Certificate);
+  const round2Certificate = round2Candidate && ["finalist", "round2"].includes(round2Candidate.tier ?? "") ? round2Candidate : null;
   return certificate || round2 || round2Certificate ? { certificate, round2, ...(round2Certificate ? { round2Certificate } : {}) } : null;
 }
 

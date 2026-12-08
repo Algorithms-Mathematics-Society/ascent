@@ -12,11 +12,13 @@ The default app URL is `http://127.0.0.1:3100`; override with `RESULTS_BASE_URL`
 | `round2Results.cjs` | Round 2 lookup, finalist boundary, downloads, focus, mobile, public certificate verification |
 | `certificateDownload.cjs` | Isolated hydrated pending-download reuse, repeated clicks, failure fallback, cancellation and on-demand finalist card visibility |
 | `certificates.cjs` | OTP redemption, both certificate rounds, result-only and certificate-only users, session restore, byte-checked downloads, mobile, failed previews, finalist-only card downloads without preloading, sign-out and blob cleanup, OTP replay |
+| `organizerPreview.cjs` | Real routes: organizer-only OTP, search, no image preloads, byte-checked previews, fresh role revocation, expired native downloads, restore and sign-out |
+| `organizerPreviewClient.cjs` | Isolated organizer component: retry, search, no image preloads, access revocation, session expiry and unmount cancellation |
 | `adminDecisionCorrection.cjs` | Isolated decision-correction component with mocked requests |
 | `adminDecisionFeedback.cjs` | Isolated admin feedback and bulk-control components with mocked requests |
 
-Run each script with `node test/browser/<script>.cjs`. The two admin harnesses and `certificateDownload.cjs`
-start their own local server; the others require `next start`.
+Run each script with `node test/browser/<script>.cjs`. The two admin harnesses, `certificateDownload.cjs`, and
+`organizerPreviewClient.cjs` start their own local server; the others require `next start`.
 
 ## Certificate browser setup
 
@@ -49,7 +51,10 @@ SITE_URL=http://127.0.0.1:3100
 ```
 
 Pass `FIRESTORE_EMULATOR_HOST` and `FIREBASE_PROJECT_ID` with the same values to
-the certificate harness. No real email is sent. Do not deploy this test build
+the certificate and real-route organizer harnesses. No real email is sent.
+`organizerPreview.cjs` seeds and removes its own unique role, OTP, preview descriptors
+and chunks; it also rejects access by nonorganizers. Its card fixture defaults to
+the first PNG in `finals-email/finalist-cards/png`, or `FINALIST_CARD_FIXTURE` when set. Do not deploy this test build
 or use this fixture secret in production. Set `FINALIST_CARD_FIXTURE` to a local
 PNG path to exercise a real-size, multi-chunk card download with synthetic
 recipient metadata; otherwise the harness uses a tiny PNG. Browser screenshots are written to
@@ -57,14 +62,14 @@ recipient metadata; otherwise the harness uses a tiny PNG. Browser screenshots a
 
 ## Separate importer integration
 
-`test/importRound2.emulated.test.ts` is deliberately skipped by the default
-suite. Start a separate disposable Firestore emulator on `127.0.0.1:8287`, then:
+The Round 2, finalist card, and certificate preview importer emulator tests
+are deliberately skipped by the default suite. Start a separate disposable Firestore emulator on `127.0.0.1:8287`, then:
 
 ```sh
 VITEST_IMPORT_EMULATOR=true \
 FIREBASE_PROJECT_ID=demo-ascent-import-review \
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8287 \
-npx vitest run test/importRound2.emulated.test.ts test/importFinalistCards.emulated.test.ts --no-file-parallelism
+npx vitest run test/importRound2.emulated.test.ts test/importFinalistCards.emulated.test.ts test/importCertificatePreviews.emulated.test.ts --no-file-parallelism
 ```
 
 It clears only its explicitly guarded demo project and creates synthetic

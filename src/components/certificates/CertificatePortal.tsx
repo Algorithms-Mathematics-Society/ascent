@@ -12,6 +12,7 @@ import BotCheck, { type BotCheckStatus } from "@/components/security/BotCheck";
 import { Button, FormField, Input, Notice, Spinner } from "@/components/ui";
 import { PRIVACY_URL } from "@/content/legal";
 import CertificateReady from "./CertificateReady";
+import OrganizerPreview from "./OrganizerPreview";
 import Round2Result, { SessionFooter } from "./Round2Result";
 import {
   startCertificateImage,
@@ -120,6 +121,7 @@ export default function CertificatePortal({
   const codeInput = useRef<HTMLInputElement>(null);
   const doneHeading = useRef<HTMLHeadingElement>(null);
   const imageJobRef = useRef<CertificateImageJob | null>(null);
+  const sessionCheck = useRef(0);
   const pendingSubmit = useRef(false);
   const botFailed = useRef(false);
   const botWaitTimer = useRef<number>();
@@ -133,6 +135,7 @@ export default function CertificatePortal({
 
   useEffect(
     () => () => {
+      sessionCheck.current++;
       imageJobRef.current?.dispose();
       imageJobRef.current = null;
       window.clearTimeout(botWaitTimer.current);
@@ -145,20 +148,19 @@ export default function CertificatePortal({
     setStep("checking");
     setSessionCheckFailed(false);
     setError("");
-    // /me and the PNG ride the same cookie, so the 2MB transfer starts now
-    // instead of one full round trip later.
-    const job = startCertificateImage();
-    replaceImageJob(job);
+    // Determine account capabilities before fetching private images. Organizer-only
+    // sessions must never issue speculative participant downloads.
+    const check = ++sessionCheck.current;
+    replaceImageJob(null);
     try {
       const { response, data } = await requestCertificate(
         "/api/certificates/me",
       );
       // A newer check (or a Strict Mode remount) took over: leave the screen to it.
-      if (imageJobRef.current !== job) return;
+      if (sessionCheck.current !== check) return;
       const found = response.ok ? portalResults(data) : null;
       if (found) {
-        // No certificate on this account: stop the PNG transfer started above.
-        if (!found.certificate) replaceImageJob(null);
+        replaceImageJob(found.certificate ? startCertificateImage() : null);
         setResults(found);
         setStep("done");
         setAnnouncement("Your results are ready.");
@@ -173,7 +175,7 @@ export default function CertificatePortal({
         );
       }
     } catch (caught) {
-      if (imageJobRef.current !== job) return;
+      if (sessionCheck.current !== check) return;
       setSessionCheckFailed(true);
       setError(errorMessage(caught, "We couldn’t check for an open session."));
     }
@@ -403,6 +405,20 @@ export default function CertificatePortal({
       setBusy(false);
     }
   }
+
+  const organizerAccessRevoked = useCallback((status: 401 | 403) => {
+    const remaining = results ? { ...results } : null;
+    if (remaining) delete remaining.organizer;
+    const hasParticipantRecords = status !== 401 && remaining && (remaining.certificate || remaining.round2 || remaining.round2Certificate);
+    setResults(hasParticipantRecords ? remaining : null);
+    setAnnouncement("Organizer access is no longer available.");
+    if (!hasParticipantRecords) {
+      replaceImageJob(null);
+      setNotice("Organizer access is no longer available. Request a new code if you need to sign in again.");
+      moveFocus.current = true;
+      setStep("email");
+    }
+  }, [results, replaceImageJob]);
 
   return (
     <main
@@ -667,13 +683,14 @@ export default function CertificatePortal({
             </div>
           ) : results ? (
             <>
+              {results.organizer ? <OrganizerPreview ref={doneHeading} name={results.organizer.name} onAccessRevoked={organizerAccessRevoked} /> : null}
               {results.round2 ? (
-                <Round2Result ref={doneHeading} summary={results.round2} />
+                <Round2Result ref={results.organizer ? undefined : doneHeading} summary={results.round2} />
               ) : null}
               {results.round2Certificate ? (
                 <div className={results.round2 ? "mt-10 border-t border-ascent-border pt-8" : undefined}>
                   <CertificateReady
-                    ref={results.round2 ? undefined : doneHeading}
+                    ref={results.organizer || results.round2 ? undefined : doneHeading}
                     summary={results.round2Certificate}
                     image={round2Image}
                     onAnnounce={setAnnouncement}
@@ -689,7 +706,7 @@ export default function CertificatePortal({
                   }
                 >
                   <CertificateReady
-                    ref={results.round2 || results.round2Certificate ? undefined : doneHeading}
+                    ref={results.organizer || results.round2 || results.round2Certificate ? undefined : doneHeading}
                     summary={results.certificate}
                     image={imageJob}
                     onAnnounce={setAnnouncement}

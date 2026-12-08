@@ -16,6 +16,6 @@ export async function GET(request: NextRequest) {
       if (request.cookies.has(CERTIFICATE_COOKIE)) response.cookies.set(CERTIFICATE_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 0 });
       return response;
     }
-    return reply({ ok: true, certificate: results.certificate, round2: results.round2, round2Certificate: results.round2Certificate });
+    return reply({ ok: true, ...(results.organizer ? { organizer: results.organizer } : {}), certificate: results.certificate, round2: results.round2, round2Certificate: results.round2Certificate });
   } catch { return reply({ error: "Could not load your results. Please try again." }, 503); }
 }

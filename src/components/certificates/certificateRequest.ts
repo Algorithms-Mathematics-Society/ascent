@@ -15,12 +15,14 @@ export type CertificateResponse = {
   certificate?: CertificateSummary | null;
   round2?: Round2Summary | null;
   round2Certificate?: CertificateSummary | null;
+  organizer?: { name: string };
 };
 
 export type PortalResults = {
   certificate: CertificateSummary | null;
   round2: Round2Summary | null;
   round2Certificate?: CertificateSummary | null;
+  organizer?: { name: string };
 };
 
 const TIMEOUT_MESSAGE = "This is taking longer than expected. Check your connection and try again.";
@@ -77,11 +79,12 @@ export function isRound2Summary(value: unknown): value is Round2Summary {
  * neither is left.
  */
 export function portalResults(data: CertificateResponse): PortalResults | null {
+  const organizer = data.organizer && typeof data.organizer.name === "string" && data.organizer.name.trim() && data.organizer.name.length <= 200 ? { name: data.organizer.name.trim() } : null;
   const certificate = certificateSummary(data.certificate);
   const round2 = isRound2Summary(data.round2) ? data.round2 : null;
   const round2Candidate = certificateSummary(data.round2Certificate);
   const round2Certificate = round2Candidate && ["finalist", "round2"].includes(round2Candidate.tier ?? "") ? round2Candidate : null;
-  return certificate || round2 || round2Certificate ? { certificate, round2, ...(round2Certificate ? { round2Certificate } : {}) } : null;
+  return certificate || round2 || round2Certificate || organizer ? { certificate, round2, ...(round2Certificate ? { round2Certificate } : {}), ...(organizer ? { organizer } : {}) } : null;
 }
 
 /** Keeps the timer running while the body is read too, since either part can stall. */

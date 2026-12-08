@@ -7,6 +7,8 @@ import {
   CERTIFICATE_ISSUED_ON,
   type CertificateSummary,
   type Round2Summary,
+  type OrganizerSummary,
+  type CertificatePreviewAsset,
 } from "./shared";
 import {
   buildRound2Summary,
@@ -21,6 +23,8 @@ export const CERTIFICATE_FILE_CHUNKS = "certificate_file_chunks";
 export const CERTIFICATE_CODES = "certificate_codes";
 export const ROUND2_CERTIFICATE_RECIPIENTS = "round2_certificate_recipients";
 export const FINALIST_CARD_RECIPIENTS = "finalist_card_recipients";
+export const CERTIFICATE_ORGANIZERS = "certificate_organizers";
+export const CERTIFICATE_PREVIEW_ASSETS = "certificate_preview_assets";
 const MAX_CHUNKS = 8;
 // Vercel caps a function response body at 4.5MB; the whole file is one response.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -36,6 +40,44 @@ export type CertificateRecipient = {
   tier?: "finalist" | "round2";
   team?: string;
 };
+
+export function parseCertificateOrganizer(data: Record<string, unknown> | undefined): OrganizerSummary | null {
+  return data?.enabled === true && typeof data.name === "string" && data.name.trim() && data.name.length <= 200
+    ? { name: data.name.trim() } : null;
+}
+
+/** Role is never cached or embedded in the session: revocation takes effect on the next request. */
+export async function getCertificateOrganizer(emailHash: string): Promise<OrganizerSummary | null> {
+  if (!/^[a-f0-9]{64}$/.test(emailHash)) return null;
+  return parseCertificateOrganizer((await adminDb.collection(CERTIFICATE_ORGANIZERS).doc(emailHash).get()).data());
+}
+
+export function parseCertificatePreviewAsset(id: string, data: Record<string, unknown> | undefined): { recipient: CertificateRecipient; summary: CertificatePreviewAsset } | null {
+  if (!data || data.preview_active !== true || data.file_id !== id || (data.asset_type !== "certificate" && data.asset_type !== "finalist_card")) return null;
+  const kind = data.asset_type;
+  const recipient = kind === "finalist_card" ? parseFinalistCardRecipient(data) : parseRound2Recipient(data);
+  if (!recipient || !recipient.tier || !recipient.team) return null;
+  const expectedId = `ascent-2026-${kind === "finalist_card" ? "card" : "r2"}-${String(recipient.rank).padStart(3, "0")}-${recipient.fileSha256.slice(0, 12)}`;
+  if (id !== expectedId) return null;
+  const filename = kind === "finalist_card" ? finalistCardFilename(recipient.name) : buildCertificateSummary(recipient).filename;
+  return { recipient, summary: { id, name: recipient.name, rank: recipient.rank, tier: recipient.tier, kind, filename, team: recipient.team } };
+}
+
+/** Call only after a fresh organizer role check. */
+export async function listCertificatePreviewAssets(): Promise<CertificatePreviewAsset[]> {
+  const snapshot = await adminDb.collection(CERTIFICATE_PREVIEW_ASSETS).get();
+  return snapshot.docs.flatMap(doc => {
+    const asset = parseCertificatePreviewAsset(doc.id, doc.data());
+    return asset ? [asset.summary] : [];
+  }).sort((a, b) => a.rank - b.rank || a.kind.localeCompare(b.kind));
+}
+
+/** Call only after a fresh organizer role check. */
+export async function getCertificatePreviewAsset(id: string): Promise<{ recipient: CertificateRecipient; summary: CertificatePreviewAsset } | null> {
+  if (!/^ascent-2026-(?:r2|card)-\d{3}-[a-f0-9]{12}$/.test(id)) return null;
+  const snapshot = await adminDb.collection(CERTIFICATE_PREVIEW_ASSETS).doc(id).get();
+  return parseCertificatePreviewAsset(id, snapshot.data());
+}
 
 export class CertificateIntegrityError extends Error {
   constructor(readonly reason: string) {
@@ -298,6 +340,7 @@ export async function getCachedCertificateRecipient(
 }
 
 export type PortalResults = {
+  organizer?: OrganizerSummary;
   certificate: CertificateSummary | null;
   round2: Round2Summary | null;
   round2Certificate: CertificateSummary | null;
@@ -313,13 +356,15 @@ export async function portalResultsForSession(
 ): Promise<PortalResults | null> {
   const claims = verifyCertificateSession(token);
   if (!claims) return null;
-  const [recipient, round2, round2Certificate] = await Promise.all([
+  const [recipient, round2, round2Certificate, organizer] = await Promise.all([
     getCachedCertificateRecipient(claims.emailHash),
     getCachedRound2Result(claims.emailHash),
     getRound2CertificateRecipient(claims.emailHash),
+    getCertificateOrganizer(claims.emailHash).catch(() => null),
   ]);
-  if (!recipient && !round2 && !round2Certificate) return null;
+  if (!recipient && !round2 && !round2Certificate && !organizer) return null;
   return {
+    ...(organizer ? { organizer } : {}),
     certificate: recipient ? buildCertificateSummary(recipient) : null,
     round2Certificate: round2Certificate ? await buildRound2CertificateSummary(claims.emailHash, round2Certificate) : null,
     round2: round2 ? buildRound2Summary(round2, !recipient) : null,

@@ -50,3 +50,9 @@ export type Round2Summary = {
   standing: Round2Standing;
   name?: string;
 };
+
+export type OrganizerSummary = { name: string };
+export type CertificatePreviewAsset = {
+  id: string; name: string; rank: number; tier: "finalist" | "round2";
+  kind: "certificate" | "finalist_card"; filename: string; team: string;
+};

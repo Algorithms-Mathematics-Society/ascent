@@ -23,7 +23,8 @@
     "certificates:import-additional": "node --env-file=.env.local --import tsx scripts/import-additional-certificate.ts",
     "results:import-round2": "node --env-file=.env.local --import tsx scripts/import-round2-results.ts",
     "certificates:import-round2": "node --env-file=.env.local --import tsx scripts/import-round2-certificates.ts",
-    "cards:import-finalists": "node --env-file=.env.local --import tsx scripts/import-finalist-cards.ts"
+    "cards:import-finalists": "node --env-file=.env.local --import tsx scripts/import-finalist-cards.ts",
+    "certificates:import-previews": "node --env-file=.env.local --import tsx scripts/import-certificate-previews.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

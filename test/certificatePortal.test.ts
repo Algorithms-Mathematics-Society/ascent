@@ -28,6 +28,10 @@ const mocks = vi.hoisted(() => {
   });
   const db = {
     collection: (name: string) => ({
+      get: async () => {
+        reads.push(`get:${name}`);
+        return { docs: [...store.keys()].filter(path => path.startsWith(`${name}/`) && path.split("/").length === 2).map(path => ({ ...snap(path), id: path.split("/")[1] })) };
+      },
       doc: (id: string) => ref(`${name}/${id}`),
     }),
     getAll: async (...refs: { path: string }[]) => {
@@ -126,6 +130,7 @@ import {
 import { POST as requestCode } from "../src/app/api/certificates/code/route";
 import { POST as verifyCode } from "../src/app/api/certificates/verify/route";
 import { GET as me } from "../src/app/api/certificates/me/route";
+import { GET as previewList } from "../src/app/api/certificates/preview/route";
 import { GET as download } from "../src/app/api/certificates/download/route";
 import { DELETE as signOut } from "../src/app/api/certificates/session/route";
 
@@ -765,6 +770,7 @@ describe("verify round trips", () => {
       `tx:certificate_recipients/${emailHash}`,
       `tx:round2_results/${emailHash}`,
       `tx:round2_certificate_recipients/${emailHash}`,
+      `tx:certificate_organizers/${emailHash}`,
     ]);
     expect(mocks.reads).toContain(`tx:certificate_recipients/${emailHash}`);
     expect(mocks.reads).toContain(`tx:certificate_codes/${emailHash}`);
@@ -774,7 +780,7 @@ describe("verify round trips", () => {
     mocks.reads.length = 0;
     const cookie = response.cookies.get(CERTIFICATE_COOKIE)!.value;
     expect((await me(get("/api/certificates/me", cookie))).status).toBe(200);
-    expect(mocks.reads).toEqual([`get:round2_results/${emailHash}`, `get:round2_certificate_recipients/${emailHash}`]);
+    expect(mocks.reads).toEqual([`get:round2_results/${emailHash}`, `get:round2_certificate_recipients/${emailHash}`, `get:certificate_organizers/${emailHash}`]);
   });
   it("records a wrong guess in the same transaction and enforces the failure cap", async () => {
     storeCode("123456");
@@ -1035,7 +1041,7 @@ describe("Round 2 results", () => {
     expect(session.status).toBe(200);
     const sessionText = await session.text();
     expect(JSON.parse(sessionText)).toEqual(JSON.parse(verifiedText));
-    expect(mocks.reads).toEqual([`get:certificate_recipients/${emailHash}`, `get:round2_certificate_recipients/${emailHash}`]);
+    expect(mocks.reads).toEqual([`get:certificate_recipients/${emailHash}`, `get:round2_certificate_recipients/${emailHash}`, `get:certificate_organizers/${emailHash}`]);
     for (const text of [verifiedText, sessionText]) {
       expect(text).not.toContain("SECRET");
       expect(text).not.toContain("summary");
@@ -1059,7 +1065,7 @@ describe("Round 2 results", () => {
     mocks.reads.length = 0;
     const session = await me(get("/api/certificates/me", verified.cookies.get(CERTIFICATE_COOKIE)!.value));
     expect(await session.json()).toEqual(body);
-    expect(mocks.reads).toEqual([`get:round2_certificate_recipients/${emailHash}`]);
+    expect(mocks.reads).toEqual([`get:round2_certificate_recipients/${emailHash}`, `get:certificate_organizers/${emailHash}`]);
   });
 
   it("gives an email with neither record the identical 202, no email and no session", async () => {
@@ -1256,7 +1262,7 @@ describe("private finalist card downloads", () => {
     const spy = vi.spyOn(mocks.db, "collection").mockImplementation(name => {
       const collection = original(name);
       if (name !== "finalist_card_recipients") return collection;
-      return { doc: (id: string) => {
+      return { ...collection, doc: (id: string) => {
         const ref = collection.doc(id);
         return { ...ref, get: async () => { await gate; return ref.get(); } };
       } };
@@ -1292,7 +1298,7 @@ describe("private finalist card downloads", () => {
     const spy = vi.spyOn(mocks.db, "collection").mockImplementation(name => {
       const collection = original(name);
       if (name !== "finalist_card_recipients") return collection;
-      return { doc: (id: string) => ({ ...collection.doc(id), get: () => gate }) };
+      return { ...collection, doc: (id: string) => ({ ...collection.doc(id), get: () => gate }) };
     });
     vi.useFakeTimers();
     try {
@@ -1317,5 +1323,82 @@ describe("private finalist card downloads", () => {
     try {
       expect(await buildRound2CertificateSummary(emailHash, parseRound2Recipient(certificate)!)).toMatchObject({ tier: "finalist", filename: "Ascent-26-Finalist-Certificate-Kushal-Kumar-Putti.png" });
     } finally { spy.mockRestore(); }
+  });
+});
+
+
+describe("private organizer certificate previews", () => {
+  function organizer() { mocks.store.set(`certificate_organizers/${emailHash}`, { enabled: true, name: "Test Organizer" }); }
+  function asset(kind: "certificate" | "finalist_card" = "certificate", rank = 7) {
+    const digest = createHash("sha256").update(FILE).digest("hex");
+    const id = `ascent-2026-${kind === "certificate" ? "r2" : "card"}-${String(rank).padStart(3, "0")}-${digest.slice(0, 12)}`;
+    const doc = { ...recipientDoc, round: 2, rank, tier: "finalist", team: "Test Team", asset_type: kind, preview_active: true, file_id: id, chunk_count: 1 };
+    mocks.store.set(`certificate_preview_assets/${id}`, doc);
+    mocks.store.set(`certificate_file_chunks/${id}_0`, { file_id: id, index: 0, data: FILE });
+    return { id, doc };
+  }
+  it("issues OTP to an enabled organizer-only identity and returns a real organizer-only session", async () => {
+    organizer();
+    expect((await requestCode(post("/api/certificates/code", { email: EMAIL, botToken: "test" }))).status).toBe(202);
+    await flush(); expect(mocks.send).toHaveBeenCalledTimes(1);
+    storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(verified.status).toBe(200);
+    const body = await verified.json();
+    expect(body).toEqual({ ok: true, organizer: { name: "Test Organizer" }, certificate: null, round2: null, round2Certificate: null });
+    const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
+    expect(await (await me(get("/api/certificates/me", cookie))).json()).toEqual(body);
+    expect(mocks.reads.some(read => read.includes("certificate_preview_assets"))).toBe(false);
+  });
+  it.each([{ enabled: false, name: "Test" }, { enabled: true, name: "" }, { enabled: "true", name: "Test" }])("does not grant disabled or invalid organizer records access %j", async data => {
+    mocks.store.set(`certificate_organizers/${emailHash}`, data);
+    await requestCode(post("/api/certificates/code", { email: EMAIL })); await flush(); expect(mocks.send).not.toHaveBeenCalled();
+    storeCode("123456"); expect((await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }))).status).toBe(401);
+  });
+  it("denies unauthenticated and participant preview requests without reading assets", async () => {
+    const { id } = asset(); seedRecipient();
+    expect((await previewList(get("/api/certificates/preview"))).status).toBe(401);
+    const cookie = signCertificateSession(emailHash).token;
+    expect((await previewList(get("/api/certificates/preview", cookie))).status).toBe(403);
+    expect((await download(get(`/api/certificates/download?preview=${id}`, cookie))).status).toBe(403);
+    expect(mocks.reads.some(read => read.includes("certificate_preview_assets"))).toBe(false);
+  });
+  it("lists only safe metadata in rank/type order and downloads both asset kinds", async () => {
+    organizer(); const card = asset("finalist_card", 7); const certificate = asset("certificate", 7); asset("certificate", 3);
+    const cookie = signCertificateSession(emailHash).token;
+    const response = await previewList(get("/api/certificates/preview", cookie));
+    expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const body = await response.json(); expect(body.assets.map((item: {rank:number;kind:string}) => [item.rank,item.kind])).toEqual([[3,"certificate"],[7,"certificate"],[7,"finalist_card"]]);
+    for (const item of body.assets) expect(Object.keys(item).sort()).toEqual(["filename","id","kind","name","rank","team","tier"]);
+    for (const item of [card,certificate]) {
+      const file = await download(get(`/api/certificates/download?preview=${item.id}`,cookie));
+      expect(file.status).toBe(200); expect(file.headers.get("cache-control")).toBe("private, no-store"); expect(Buffer.from(await file.arrayBuffer())).toEqual(FILE);
+    }
+  });
+  it("revokes list/download and organizer-only /me immediately even with cached file bytes", async () => {
+    organizer(); const { id } = asset(); const cookie = signCertificateSession(emailHash).token;
+    expect((await download(get(`/api/certificates/download?preview=${id}`,cookie))).status).toBe(200);
+    mocks.store.set(`certificate_organizers/${emailHash}`, {enabled:false,name:"Test Organizer"});
+    expect((await previewList(get("/api/certificates/preview",cookie))).status).toBe(403);
+    expect((await download(get(`/api/certificates/download?preview=${id}`,cookie))).status).toBe(403);
+    expect((await me(get("/api/certificates/me",cookie))).status).toBe(401);
+  });
+  it.each([{ preview_active:false }, { file_id:"wrong" }, { asset_type:"other" }, { file_sha256:"f".repeat(64) }, { tier:"round2" }, { name:"" }])("hides malformed or inactive preview descriptors %j",async extra => {
+    organizer(); const {id,doc}=asset(); mocks.store.set(`certificate_preview_assets/${id}`,{...doc,...extra}); const cookie=signCertificateSession(emailHash).token;
+    expect((await (await previewList(get("/api/certificates/preview",cookie))).json()).assets).toEqual([]);
+    expect((await download(get(`/api/certificates/download?preview=${id}`,cookie))).status).toBe(404);
+  });
+  it("fails closed for corrupt/missing preview bytes and invalid IDs",async()=>{
+    organizer();const {id}=asset();const cookie=signCertificateSession(emailHash).token;
+    mocks.store.delete(`certificate_file_chunks/${id}_0`); expect((await download(get(`/api/certificates/download?preview=${id}`,cookie))).status).toBe(500);
+    mocks.store.set(`certificate_file_chunks/${id}_0`,{file_id:id,index:0,data:Buffer.from("corrupt")});expect((await download(get(`/api/certificates/download?preview=${id}`,cookie))).status).toBe(500);
+    expect((await download(get("/api/certificates/download?preview=bad",cookie))).status).toBe(404);
+    expect((await download(get(`/api/certificates/download?preview=${id}&cert=round2`,cookie))).status).toBe(400);
+  });
+  it("keeps participant /me working if organizer lookup fails but denies preview",async()=>{
+    seedRecipient(); const cookie=signCertificateSession(emailHash).token; const original=mocks.db.collection;
+    const spy=vi.spyOn(mocks.db,"collection").mockImplementation(name=>{if(name==="certificate_organizers")throw new Error("role lookup unavailable");return original(name);});
+    try {expect((await me(get("/api/certificates/me",cookie))).status).toBe(200);expect((await previewList(get("/api/certificates/preview",cookie))).status).toBe(503);}
+    finally{spy.mockRestore();}
   });
 });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import logger, { genReqId } from "@/lib/logger";
-import { finalistCardFilename, getCurrentFinalistCardRecipient, buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, getRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
+import { getCertificateOrganizer, getCertificatePreviewAsset, finalistCardFilename, getCurrentFinalistCardRecipient, buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, getRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
 import { CERTIFICATE_COOKIE, verifyCertificateSession } from "@/lib/certificates/tokens";
 
 export const runtime = "nodejs";
@@ -28,6 +28,21 @@ export async function GET(request: NextRequest) {
   const actorId = claims.emailHash.slice(0, 16);
   try {
     const cert = request.nextUrl.searchParams.get("cert");
+    const preview = request.nextUrl.searchParams.get("preview");
+    if (preview !== null) {
+      if (!await getCertificateOrganizer(claims.emailHash)) return reply({ error: "Organizer access required." }, 403);
+      if (cert) return reply({ error: "Choose one asset." }, 400);
+      const asset = await getCertificatePreviewAsset(preview);
+      if (!asset) return reply({ error: "Preview asset is unavailable." }, 404);
+      const file = await loadCertificateFile(asset.recipient);
+      return new NextResponse(new Uint8Array(file.buffer, file.byteOffset, file.byteLength) as unknown as BodyInit, {
+        headers: {
+          "Content-Type": "image/png", "Content-Length": String(file.byteLength),
+          "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${asset.summary.filename}"`,
+          "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+        },
+      });
+    }
     if (cert && cert !== "round2" && cert !== "finalist-card") return reply({ error: "Unknown certificate." }, 400);
     const recipient = await (cert === "finalist-card" ? getCurrentFinalistCardRecipient : cert === "round2" ? getRound2CertificateRecipient : getCachedCertificateRecipient)(claims.emailHash);
     // A valid session without a certificate (a Round 2 result only).

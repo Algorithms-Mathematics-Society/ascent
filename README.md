@@ -171,3 +171,34 @@ before any lookup. It never targets the production site. See
 responses are rejected, unavailable optional celebration/sharing chunks preserve
 the result, and a failed image download can be retried. It uses the same local
 server and Playwright environment variables as the main browser checks.
+
+## Private organizer certificate previews
+
+Organizers sign in at `/certificate` using the same emailed code as participants.
+Access comes from the private `certificate_organizers/{sha256(normalized-email)}`
+document with `{ enabled: true, name: "Organizer name" }`. Preview list and download
+requests check this role afresh. Set `enabled: false` to revoke access immediately;
+no organizer address belongs in source control.
+
+The preview importer prepares **120 assets: 90 Round 2 certificates and 30 finalist
+cards**. Required private inputs are `finals-email/round2-certs/{manifest.csv,png/}`,
+`finals-email/round2-{ranking.csv,emails.json}`, and
+`finals-email/finalist-cards/{png/,provenance.json}`. Keep the reviewed ranking and
+email identity mapping together. Card files must match their reviewed provenance.
+
+```sh
+npm run certificates:import-previews
+npm run certificates:import-previews -- --commit --verify --project '<project-id>' \
+  --organizer-email '<organizer-email>' --organizer-name '<organizer-name>'
+```
+
+The first command is a dry run. Connected operations require `--project` to match
+`FIREBASE_PROJECT_ID`. The importer writes `certificate_preview_assets`, shared
+content-addressed chunks, and the explicitly supplied organizer role. It does not
+publish participant results or grant participant certificate access. Firestore
+rules must deny client reads and writes to both private preview collections.
+
+Run `npx vitest run test/certificatePortal.test.ts` for organizer OTP, session,
+revocation, access and integrity coverage. The isolated browser check is
+`node test/browser/organizerPreview.cjs`; browser tooling and emulator setup are
+covered in [the browser test guide](test/browser/README.md).

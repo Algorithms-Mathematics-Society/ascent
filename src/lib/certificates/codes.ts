@@ -12,6 +12,9 @@ import logger, { genReqId } from "../logger";
 import { recentTimestamps, type SlidingWindowSpec } from "../rateLimit";
 import {
   CERTIFICATE_CODES,
+  CERTIFICATE_ORGANIZERS,
+  getCertificateOrganizer,
+  parseCertificateOrganizer,
   ROUND2_CERTIFICATE_RECIPIENTS,
   parseRound2Recipient,
   CERTIFICATE_RECIPIENTS,
@@ -32,6 +35,8 @@ import {
   generateCertificateCode,
   hashCertificateCode,
 } from "./tokens";
+
+import type { OrganizerSummary } from "./shared";
 
 type EmailConfig = NonNullable<ReturnType<typeof getEmailConfig>>;
 
@@ -76,13 +81,14 @@ export async function issueCertificateCode(
     const config = getEmailConfig();
     if (!config) return;
     // Read eligibility directly so a removed record cannot issue a code from cache.
-    const [recipient, round2, round2Certificate] = await Promise.all([
+    const [recipient, round2, round2Certificate, organizer] = await Promise.all([
       getCertificateRecipient(emailHash),
       getRound2Result(emailHash),
       adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash).get()
         .then(snapshot => parseRound2Recipient(snapshot.data())),
+      getCertificateOrganizer(emailHash).catch(() => null),
     ]);
-    const name = recipient?.name ?? round2?.name ?? round2Certificate?.name;
+    const name = recipient?.name ?? round2?.name ?? round2Certificate?.name ?? organizer?.name;
     if (!name) return;
     const code = generateCertificateCode();
     const now = Date.now();
@@ -197,6 +203,7 @@ export type CertificateRedemption =
       recipient: CertificateRecipient | null;
       round2: Round2Result | null;
       round2Certificate: CertificateRecipient | null;
+      organizer: OrganizerSummary | null;
     };
 
 /**
@@ -217,12 +224,13 @@ export async function redeemCertificateCode(
     .doc(emailHash);
   const round2Ref = adminDb.collection(ROUND2_RESULTS).doc(emailHash);
   return adminDb.runTransaction(async (tx) => {
-    const [failuresSnap, codeSnap, recipientSnap, round2Snap, round2CertificateSnap] = await tx.getAll(
+    const [failuresSnap, codeSnap, recipientSnap, round2Snap, round2CertificateSnap, organizerSnap] = await tx.getAll(
       failuresRef,
       codeRef,
       recipientRef,
       round2Ref,
       adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash),
+      adminDb.collection(CERTIFICATE_ORGANIZERS).doc(emailHash),
     );
     const now = Date.now();
     const failures = recentTimestamps(
@@ -256,6 +264,6 @@ export async function redeemCertificateCode(
     const round2 = round2Snap.exists
       ? parseRound2Result(round2Snap.data())
       : null;
-    return { status: "ok", recipient, round2, round2Certificate: parseRound2Recipient(round2CertificateSnap.data()) };
+    return { status: "ok", recipient, round2, organizer: parseCertificateOrganizer(organizerSnap.data()), round2Certificate: parseRound2Recipient(round2CertificateSnap.data()) };
   });
 }

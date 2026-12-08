@@ -58,7 +58,7 @@ async function seed(id, { r1, r2, result, finalist, card }) {
   await context.addInitScript(()=>{window.blobAudit={created:[],revoked:[]};const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);URL.createObjectURL=b=>{const u=create(b);window.blobAudit.created.push(u);return u;};URL.revokeObjectURL=u=>{window.blobAudit.revoked.push(u);return revoke(u);};});
   await context.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.turnstile={render:function(el,o){setTimeout(function(){o.callback("browser-test-token")},0);return "test"},remove:function(){}};'}));
   await context.route('**/api/certificates/code',r=>r.fulfill({status:202,json:{ok:true,message:'Test code available.'}}));
-  if(scenario.fallback) await context.route('**/api/certificates/download?disposition=inline&cert=round2',r=>r.abort('failed'),{times:1});
+  if(scenario.fallback) await context.route('**/api/certificates/download?disposition=inline&cert=round2*',r=>r.abort('failed'),{times:1});
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const downloads=[];page.on('request',r=>{if(new URL(r.url()).pathname==='/api/certificates/download')downloads.push(r.url());});
@@ -88,7 +88,7 @@ async function seed(id, { r1, r2, result, finalist, card }) {
     const path=await download.path();assert.deepEqual(readFileSync(path),png);
     assert.match(download.suggestedFilename(),/Ascent-26-.*Certificate-Browser-Test-Participant.png/);
    }
-   if(scenario.fallback) assert.equal(await buttons.first().getAttribute('href'),'/api/certificates/download?cert=round2');
+   if(scenario.fallback) assert.equal(await buttons.first().getAttribute('href'),'/api/certificates/download?cert=round2&expected=ABCD-EFGH');
    else assert.equal(downloads.length,count,'One PNG transfer shared by preview and download');
    const cardButton=page.getByRole('link',{name:'Download finalist card (PNG)',exact:true});
    assert.equal(await cardButton.count(),scenario.card?1:0);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import logger, { genReqId } from "@/lib/logger";
-import { getCertificateOrganizer, getCertificatePreviewAsset, finalistCardFilename, getCurrentFinalistCardRecipient, buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, getRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
+import { getCertificateOrganizer, getCertificatePreviewAsset, finalistCardFilename, getCurrentFinalistCardRecipient, buildCertificateSummary, CertificateIntegrityError, getCertificateRecipient, getCurrentRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
 import { CERTIFICATE_COOKIE, verifyCertificateSession } from "@/lib/certificates/tokens";
 
 export const runtime = "nodejs";
@@ -44,9 +44,15 @@ export async function GET(request: NextRequest) {
       });
     }
     if (cert && cert !== "round2" && cert !== "finalist-card") return reply({ error: "Unknown certificate." }, 400);
-    const recipient = await (cert === "finalist-card" ? getCurrentFinalistCardRecipient : cert === "round2" ? getRound2CertificateRecipient : getCachedCertificateRecipient)(claims.emailHash);
+    const recipient = await (cert === "finalist-card" ? getCurrentFinalistCardRecipient : cert === "round2" ? getCurrentRound2CertificateRecipient : getCertificateRecipient)(claims.emailHash);
     // A valid session without a certificate (a Round 2 result only).
     if (!recipient) return reply({ error: "No certificate is available for this account." }, 404);
+    // Another tab can switch the cookie while this tab still displays the old
+    // account. Bind browser links to the identity shown beside the download.
+    const expected = request.nextUrl.searchParams.get("expected");
+    if (expected !== null && expected !== recipient.verificationCode) {
+      return reply({ error: "Your account changed. Refresh this page before downloading." }, 409);
+    }
     const file = await loadCertificateFile(recipient);
     const filename = cert === "finalist-card" ? finalistCardFilename(recipient.name) : buildCertificateSummary(recipient).filename;
     const disposition = inline ? "inline" : "attachment";

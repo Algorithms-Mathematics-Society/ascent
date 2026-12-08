@@ -939,7 +939,7 @@ describe("warm-instance caches", () => {
     clock.mockRestore();
     expect(await data.getCachedCertificateRecipient("not-a-hash")).toBeNull();
   });
-  it("serves a download with one recipient read and one chunk read, then none", async () => {
+  it("rechecks recipient ownership for repeat downloads while reusing verified file bytes", async () => {
     seedRecipient();
     const { token } = signCertificateSession(emailHash);
     expect((await download(get("/api/certificates/download", token))).status).toBe(200);
@@ -949,7 +949,7 @@ describe("warm-instance caches", () => {
     ]);
     mocks.reads.length = 0;
     expect((await download(get("/api/certificates/download", token))).status).toBe(200);
-    expect(mocks.reads).toEqual([]);
+    expect(mocks.reads).toEqual([`get:certificate_recipients/${emailHash}`]);
   });
 });
 

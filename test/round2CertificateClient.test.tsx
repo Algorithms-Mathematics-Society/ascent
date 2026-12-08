@@ -49,7 +49,7 @@ describe("optional finalist card", () => {
     const finalist = { ...summary, tier: "finalist" as const, finalistCard: { filename: "finalist.png" } };
     expect(isCertificateSummary(finalist)).toBe(true);
     const markup = renderCard(finalist);
-    expect(markup).toContain('href="/api/certificates/download?cert=finalist-card"');
+    expect(markup).toContain('href="/api/certificates/download?cert=finalist-card&amp;expected=ABCD-EFGH"');
     expect(markup).not.toContain('download="finalist.png"');
     expect(markup).toContain("Download finalist card (PNG)");
     expect(markup).toContain("Download certificate (PNG)");

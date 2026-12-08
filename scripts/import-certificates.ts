@@ -141,7 +141,7 @@ export function fileIdForRank(rank: number): string {
 /**
  * Content-addressed: new bytes get a new id, so a re-import writes beside the
  * live chunks instead of over them. Recipients switch only after every chunk
- * is written, and the old chunks are removed last.
+ * is written. Older chunks remain available to overlapping imports and downloads.
  */
 export function fileIdForContent(rank: number, sha256: string): string {
   return `${fileIdForRank(rank)}-${sha256.slice(0, 12)}`;
@@ -618,11 +618,9 @@ async function commitPlan(plan: PlanEntry[], options: CliOptions) {
   for (let entry of plan) {
     const keep = new Set(entry.emails.map(emailHash));
 
-    let liveFileId: string | null = null;
     if (entry.emails.length) {
       const data = readFileSync(entry.path);
-      liveFileId = fileIdForContent(entry.rank, sha256Hex(data));
-      entry = { ...entry, fileId: liveFileId };
+      entry = { ...entry, fileId: fileIdForContent(entry.rank, sha256Hex(data)) };
       const doc = recipientDoc(entry, data);
       const chunks = chunkBuffer(data);
       for (const group of groupsOf(
@@ -679,26 +677,10 @@ async function commitPlan(plan: PlanEntry[], options: CliOptions) {
       await batch.commit();
       removedRecipients += staleRecipients.length;
     }
-    // Garbage-collect chunks of earlier imports for this rank, now that no
-    // recipient points at them.
-    let removedChunks = 0;
-    if (liveFileId) {
-      const prefix = fileIdForRank(entry.rank);
-      const old = await chunksCollection
-        .where("file_id", ">=", prefix)
-        .where("file_id", "<=", `${prefix}\uf8ff`)
-        .select("file_id")
-        .get();
-      const orphaned = old.docs.filter((snap) => snap.get("file_id") !== liveFileId);
-      for (const group of groupsOf(orphaned, 400)) {
-        const batch = db.batch();
-        group.forEach((snap) => batch.delete(snap.ref));
-        await batch.commit();
-      }
-      removedChunks = orphaned.length;
-    }
+    // In-flight downloads and overlapping imports may still reference older files.
+    // Retain superseded content-addressed chunks; garbage collection is separate.
     console.log(
-      `rank ${pad(entry.rank, 3, true)}  ${removedChunks ? `(${removedChunks} old chunks removed) ` : ""}${entry.emails.length ? `wrote ${entry.emails.length} recipient(s)` : "skipped (unmapped)"}${staleRecipients.length ? `, removed ${staleRecipients.length} stale` : ""}`,
+      `rank ${pad(entry.rank, 3, true)}  ${entry.emails.length ? `wrote ${entry.emails.length} recipient(s)` : "skipped (unmapped)"}${staleRecipients.length ? `, removed ${staleRecipients.length} stale` : ""}`,
     );
   }
   console.log(

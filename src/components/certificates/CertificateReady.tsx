@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { ROUND_ONE_SELECTION_COUNT } from "@/lib/results";
-import { finalistCardFilename, type CertificateSummary } from "./certificateRequest";
+import { certificateDownloadUrl, finalistCardFilename, type CertificateSummary } from "./certificateRequest";
 import type {
   CertificateImageJob,
   CertificateImageState,
@@ -83,7 +83,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
     const [copied, setCopied] = useState(false);
     const [pendingDownload, setPendingDownload] = useState<CertificateImageJob | null>(null);
     const finalistFilename = finalistCardFilename(summary);
-    const fallbackUrl = `/api/certificates/download${summary.tier ? "?cert=round2" : ""}`;
+    const fallbackUrl = certificateDownloadUrl(summary);
     const copyTimer = useRef<number>();
     const imageElement = useRef<HTMLImageElement>(null);
 
@@ -246,7 +246,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
         {finalistFilename ? (
           <div className="mt-3">
             <Button
-              href="/api/certificates/download?cert=finalist-card"
+              href={certificateDownloadUrl(summary, { finalistCard: true })}
               variant="secondary"
               size="lg"
               className="w-full sm:w-auto"

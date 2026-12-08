@@ -87,3 +87,9 @@ Finalist card imports require the reviewed `finals-email/finalist-cards/provenan
 before database access. Do not regenerate provenance merely to accept an unexpected
 file; review the new source first. Superseded card chunks are retained to protect
 concurrent imports/downloads; any future cleanup must check live references.
+
+`certificateOwnership.cjs` uses the same local app and port 8187 demo emulator setup.
+It signs two synthetic participants into separate tabs sharing one cookie jar,
+then checks stale certificate/card requests reject the changed account, already
+loaded blobs still contain the originally displayed person's bytes, and fresh
+current-account downloads contain the correct bytes. It deletes its own fixtures.

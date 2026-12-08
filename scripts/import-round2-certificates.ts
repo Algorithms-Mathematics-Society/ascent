@@ -106,11 +106,8 @@ async function main() {
     const keep = new Set(plan.map(entry => entry.hash));
     const stale = staleRecipientIds(existing.docs.map(doc => ({ id: doc.id, edition: doc.get("edition"), round: doc.get("round"), tier: doc.get("tier") })), keep, options.tier);
     for (const group of groupsOf(stale, 400)) { const batch = db.batch(); group.forEach(id => batch.delete(recipients.doc(id))); await batch.commit(); }
-    for (const entry of plan) {
-      const prefix = `ascent-2026-r2-${String(entry.rank).padStart(3, "0")}-`;
-      const old = await files.where("file_id", ">=", prefix).where("file_id", "<=", `${prefix}\uf8ff`).get();
-      for (const group of groupsOf(old.docs.filter(doc => doc.get("file_id") !== entry.doc.file_id), 400)) { const batch = db.batch(); group.forEach(doc => batch.delete(doc.ref)); await batch.commit(); }
-    }
+    // Shared preview descriptors and in-flight downloads may still reference older
+    // content-addressed files. Retain their chunks; garbage collection is separate.
     console.log(`Imported ${plan.length} certificates; removed ${stale.length} stale recipients.`);
   }
   if (options.verify) {

@@ -19,6 +19,7 @@ import {
   type CertificateImageJob,
 } from "./certificateImage";
 import {
+  certificateDownloadUrl,
   errorMessage,
   portalResults,
   postJson,
@@ -110,7 +111,7 @@ export default function CertificatePortal({
   const [round2Image, setRound2Image] = useState<CertificateImageJob | null>(null);
   useEffect(() => {
     if (!results?.round2Certificate) { setRound2Image(null); return; }
-    const job = startCertificateImage({ url: "/api/certificates/download?disposition=inline&cert=round2" });
+    const job = startCertificateImage({ url: certificateDownloadUrl(results.round2Certificate, { inline: true }) });
     setRound2Image(job);
     return () => job.dispose();
   }, [results?.round2Certificate]);
@@ -160,7 +161,7 @@ export default function CertificatePortal({
       if (sessionCheck.current !== check) return;
       const found = response.ok ? portalResults(data) : null;
       if (found) {
-        replaceImageJob(found.certificate ? startCertificateImage() : null);
+        replaceImageJob(found.certificate ? startCertificateImage({ url: certificateDownloadUrl(found.certificate, { inline: true }) }) : null);
         setResults(found);
         setStep("done");
         setAnnouncement("Your results are ready.");
@@ -326,7 +327,7 @@ export default function CertificatePortal({
         );
       }
       // The session cookie is set now: start the PNG before React even renders the done card.
-      replaceImageJob(found.certificate ? startCertificateImage() : null);
+      replaceImageJob(found.certificate ? startCertificateImage({ url: certificateDownloadUrl(found.certificate, { inline: true }) }) : null);
       setResults(found);
       setNotice("");
       setCode("");

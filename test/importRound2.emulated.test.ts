@@ -68,6 +68,18 @@ suite("Round 2 CLI imports against isolated Firestore", () => {
     await chunk.set({ ...original, data: Buffer.from("corrupt") });
     expect((await run("certificates", ["--verify", "--project", project])).code).not.toBe(0);
     await success("certificates", commit);
+    // Organizer previews and in-flight downloads can retain the previous file ID.
+    // A changed participant certificate must not delete those shared bytes.
+    const preview = db.collection("certificate_preview_assets").doc(stored.file_id);
+    await preview.set({ ...stored, asset_type: "certificate", preview_active: true });
+    const revisedBytes = Buffer.concat([Buffer.from(original.data), Buffer.from("updated export")]);
+    writeFileSync(join(dir, `${String(entry.rank).padStart(3, "0")} · Person ${entry.rank}.png`), revisedBytes);
+    await success("certificates", commit);
+    const revised = (await recipient.get()).data()!;
+    expect(revised.file_id).not.toBe(stored.file_id);
+    expect((await preview.get()).get("file_id")).toBe(stored.file_id);
+    expect(Buffer.from((await chunk.get()).get("data"))).toEqual(Buffer.from(original.data));
+    expect(Buffer.from((await db.collection("certificate_file_chunks").doc(`${revised.file_id}_0`).get()).get("data"))).toEqual(revisedBytes);
     await recipients.doc("stale-address").set(stored);
     await recipients.doc("held-finalist").set({ ...stored, tier: "finalist", rank: 1 });
     await recipients.doc("future-edition").set({ ...stored, edition: "ascent-2027" });

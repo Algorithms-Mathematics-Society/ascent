@@ -243,6 +243,13 @@ export function rememberRound2CertificateRecipient(hash: string, recipient: Cert
   round2CertificateCache.set(hash, { recipient, expires: Date.now() + 60_000 });
   if (round2CertificateCache.size > 500) round2CertificateCache.delete(round2CertificateCache.keys().next().value!);
 }
+/** Fresh ownership lookup for downloads; metadata caches cannot authorize a file. */
+export async function getCurrentRound2CertificateRecipient(emailHash: string): Promise<CertificateRecipient | null> {
+  if (!/^[a-f0-9]{64}$/.test(emailHash)) return null;
+  const snapshot = await adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash).get();
+  return snapshot.exists ? parseRound2Recipient(snapshot.data()) : null;
+}
+
 export async function getRound2CertificateRecipient(emailHash: string): Promise<CertificateRecipient | null> {
   if (!/^[a-f0-9]{64}$/.test(emailHash)) return null;
   const cached = round2CertificateCache.get(emailHash);
@@ -284,8 +291,9 @@ export async function getCertificateRecipient(
   return snapshot.exists ? parseRecipient(snapshot.data()) : null;
 }
 
-// A signed-in visitor opens the preview, /me and the download within seconds,
-// so warm instances keep each parsed recipient briefly. Only valid records are
+// A signed-in visitor can request /me repeatedly within seconds,
+// so warm instances keep each parsed recipient briefly. Downloads read ownership
+// directly before serving bytes. Only valid records are
 // kept (never "not found"), keyed by the 64-hex email hash a signed session
 // carries. Code issuance and code redemption always read Firestore directly.
 const RECIPIENT_CACHE_TTL_MS = 60_000;
@@ -315,7 +323,7 @@ export function rememberCertificateRecipient(
 }
 
 /**
- * Recipient lookup for signed-in reads (/me and the download). A fresh cached
+ * Recipient lookup for signed-in metadata reads (/me). A fresh cached
  * record costs no round trip; concurrent misses for one hash share one read.
  */
 export async function getCachedCertificateRecipient(
@@ -456,7 +464,7 @@ async function readCertificateFile(
 export async function loadCertificateFile(
   recipient: CertificateRecipient,
 ): Promise<Buffer> {
-  const cacheKey = `${recipient.fileId}:${recipient.fileSha256}`;
+  const cacheKey = `${recipient.fileId}:${recipient.fileSha256}:${recipient.fileBytes}:${recipient.chunkCount}`;
   const cached = fileCache.get(cacheKey);
   if (cached) {
     fileCache.delete(cacheKey);

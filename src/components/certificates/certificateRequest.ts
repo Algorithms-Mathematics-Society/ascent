@@ -36,6 +36,16 @@ export function finalistCardFilename(summary: { tier?: unknown; finalistCard?: u
   return typeof filename === "string" && filename.trim().length > 0 ? filename : null;
 }
 
+/** Pin a displayed participant identity even if another tab changes the session cookie. */
+export function certificateDownloadUrl(summary: CertificateSummary, options: { inline?: boolean; finalistCard?: boolean } = {}) {
+  const query = new URLSearchParams();
+  if (options.inline) query.set("disposition", "inline");
+  if (options.finalistCard) query.set("cert", "finalist-card");
+  else if (summary.tier) query.set("cert", "round2");
+  query.set("expected", summary.verificationCode);
+  return `/api/certificates/download?${query}`;
+}
+
 export function isCertificateSummary(value: unknown): value is CertificateSummary {
   if (!value || typeof value !== "object") return false;
   const summary = value as Record<string, unknown>;

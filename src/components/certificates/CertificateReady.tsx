@@ -98,7 +98,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
       setPendingDownload(null);
       const link = document.createElement("a");
       link.href = state.status === "ready" ? state.url : fallbackUrl;
-      link.download = summary.filename;
+      if (state.status === "ready") link.download = summary.filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -235,7 +235,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
                 onAnnounce("Preparing your certificate download. It will start automatically.");
               }
             }}
-            download={summary.filename}
+            download={fileUrl ? summary.filename : undefined}
             size="lg"
             className="w-full sm:w-auto"
           >
@@ -247,7 +247,6 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
           <div className="mt-3">
             <Button
               href="/api/certificates/download?cert=finalist-card"
-              download={finalistFilename}
               variant="secondary"
               size="lg"
               className="w-full sm:w-auto"

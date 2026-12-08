@@ -1248,6 +1248,64 @@ describe("private finalist card downloads", () => {
     try { await buildRound2CertificateSummary(emailHash, recipient); expect(count()).toBe(2); }
     finally { clock.mockRestore(); }
   });
+  it("returns an OTP session and base /me result while optional metadata stalls, then caches late success", async () => {
+    seedFinalistCard(); storeCode("123456");
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const original = mocks.db.collection;
+    const spy = vi.spyOn(mocks.db, "collection").mockImplementation(name => {
+      const collection = original(name);
+      if (name !== "finalist_card_recipients") return collection;
+      return { doc: (id: string) => {
+        const ref = collection.doc(id);
+        return { ...ref, get: async () => { await gate; return ref.get(); } };
+      } };
+    });
+    vi.useFakeTimers();
+    try {
+      const pending = verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+      await vi.advanceTimersByTimeAsync(1_001);
+      const verified = await pending;
+      expect(verified.status).toBe(200);
+      const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
+      expect(verifyCertificateSession(cookie)).not.toBeNull();
+      expect((await verified.json()).round2Certificate.finalistCard).toBeUndefined();
+      const restore = me(get("/api/certificates/me", cookie));
+      await vi.advanceTimersByTimeAsync(1_001);
+      const restored = await restore;
+      expect(restored.status).toBe(200);
+      expect((await restored.json()).round2Certificate.finalistCard).toBeUndefined();
+      release();
+      await vi.runAllTimersAsync();
+      const ready = await me(get("/api/certificates/me", cookie));
+      expect((await ready.json()).round2Certificate.finalistCard).toBeDefined();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { release(); spy.mockRestore(); vi.useRealTimers(); }
+  });
+  it("handles optional read rejection after the response deadline and allows a later retry", async () => {
+    const { certificate } = seedFinalistCard();
+    const { buildRound2CertificateSummary, parseRound2Recipient } = await import("../src/lib/certificates/data");
+    const recipient = parseRound2Recipient(certificate)!;
+    let reject!: (error: Error) => void;
+    const gate = new Promise<never>((_, rejectRead) => { reject = rejectRead; });
+    const original = mocks.db.collection;
+    const spy = vi.spyOn(mocks.db, "collection").mockImplementation(name => {
+      const collection = original(name);
+      if (name !== "finalist_card_recipients") return collection;
+      return { doc: (id: string) => ({ ...collection.doc(id), get: () => gate }) };
+    });
+    vi.useFakeTimers();
+    try {
+      const pending = buildRound2CertificateSummary(emailHash, recipient);
+      await vi.advanceTimersByTimeAsync(1_001);
+      expect(await pending).not.toHaveProperty("finalistCard");
+      reject(new Error("late optional outage"));
+      await vi.runAllTimersAsync();
+      spy.mockRestore();
+      expect(await buildRound2CertificateSummary(emailHash, recipient)).toHaveProperty("finalistCard");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { spy.mockRestore(); vi.useRealTimers(); }
+  });
   it("keeps certificate summaries usable when the optional card lookup fails", async () => {
     const { certificate } = seedFinalistCard();
     const { buildRound2CertificateSummary, parseRound2Recipient } = await import("../src/lib/certificates/data");

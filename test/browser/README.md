@@ -76,3 +76,9 @@ Finalist cards use `npm run cards:import-finalists` (dry run by default). Privat
 inputs live under `finals-email/finalist-cards/png`; commit/verify require the
 explicit project guard and matching existing Round 2 finalist certificates.
 Card imports never replace certificate records or their file chunks.
+
+Finalist card imports require the reviewed `finals-email/finalist-cards/provenance.json`
+(or an explicit `--provenance` path). Identity, SHA-256 and byte length must match
+before database access. Do not regenerate provenance merely to accept an unexpected
+file; review the new source first. Superseded card chunks are retained to protect
+concurrent imports/downloads; any future cleanup must check live references.

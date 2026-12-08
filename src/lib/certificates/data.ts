@@ -179,10 +179,18 @@ export async function getCurrentFinalistCardRecipient(emailHash: string): Promis
 export async function buildRound2CertificateSummary(emailHash: string, recipient: CertificateRecipient): Promise<CertificateSummary> {
   const summary = buildCertificateSummary(recipient);
   if (recipient.tier !== "finalist") return summary;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
-    const card = await getCachedFinalistCardRecipient(emailHash);
+    // OTP redemption has already consumed the code. Optional metadata must not
+    // delay the session response beyond the client deadline. The shared read
+    // keeps its rejection handler and may populate the cache after this budget.
+    const card = await Promise.race([
+      getCachedFinalistCardRecipient(emailHash),
+      new Promise<null>(resolve => { deadline = setTimeout(() => resolve(null), 1_000); }),
+    ]);
     if (finalistCardMatchesCertificate(card, recipient)) summary.finalistCard = { filename: finalistCardFilename(recipient.name) };
   } catch { /* An optional asset outage does not break certificate access. */ }
+  finally { if (deadline !== undefined) clearTimeout(deadline); }
   return summary;
 }
 

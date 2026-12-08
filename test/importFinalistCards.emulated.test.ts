@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -17,12 +18,16 @@ suite("Finalist card CLI isolated emulator", () => {
   let plan: ReturnType<typeof buildPlan>;
   const png = Buffer.from("89504e470d0a1a0a", "hex");
   const run = (args: string[]) => new Promise<{ code: number | null; output: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, ["--import", "tsx", "scripts/import-finalist-cards.ts", "--dir", dir, "--manifest", join(dir, "manifest.csv"), "--ranking", join(dir, "manifest.csv"), "--emails", join(dir, "emails.json"), ...args], { env: { ...process.env, FIREBASE_PROJECT_ID: project, FIREBASE_CLIENT_EMAIL: "", FIREBASE_PRIVATE_KEY: "" } });
+    const child = spawn(process.execPath, ["--import", "tsx", "scripts/import-finalist-cards.ts", "--dir", dir, "--manifest", join(dir, "manifest.csv"), "--ranking", join(dir, "manifest.csv"), "--emails", join(dir, "emails.json"), "--provenance", join(dir, "provenance.json"), ...args], { env: { ...process.env, FIREBASE_PROJECT_ID: project, FIREBASE_CLIENT_EMAIL: "", FIREBASE_PRIVATE_KEY: "" } });
     let output = "";
     child.stdout.on("data", data => { output += data.toString(); });
     child.stderr.on("data", data => { output += data.toString(); });
     child.on("error", reject); child.on("close", code => resolve({ code, output }));
   });
+  const writeProvenance = () => writeFileSync(join(dir, "provenance.json"), JSON.stringify({ assets: plan.map(entry => {
+    const bytes = readFileSync(entry.path);
+    return { rank: entry.rank, name: entry.name, verification_code: entry.code, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  }) }));
   const commit = ["--commit", "--verify", "--project", project];
   const verify = ["--verify", "--project", project];
   const success = async (args: string[]) => { const result = await run(args); expect(result.code, result.output).toBe(0); };
@@ -40,12 +45,22 @@ suite("Finalist card CLI isolated emulator", () => {
       const bytes = entry.rank === 1 ? Buffer.alloc(3_671_990) : Buffer.from(png); png.copy(bytes);
       writeFileSync(entry.path, bytes);
     }
+    writeProvenance();
   }, 30_000);
   afterAll(async () => { if (app) await deleteApp(app); if (dir) rmSync(dir, { recursive: true, force: true }); });
   it("requires matching certificates and preserves them across multi-chunk card reruns and repairs", async () => {
     const cards = db.collection("finalist_card_recipients");
     const certs = db.collection("round2_certificate_recipients");
     const chunks = db.collection("certificate_file_chunks");
+    const original = readFileSync(plan[0].path);
+    writeFileSync(plan[0].path, readFileSync(plan[1].path));
+    const swapped = await run(commit);
+    expect(swapped.code).not.toBe(0); expect(swapped.output).toContain("Provenance mismatch");
+    expect((await cards.get()).empty).toBe(true); expect((await chunks.get()).empty).toBe(true);
+    writeFileSync(plan[0].path, original);
+    const missingProvenance = await run([...commit, "--provenance", join(dir, "missing.json")]);
+    expect(missingProvenance.code).not.toBe(0);
+    expect((await cards.get()).empty).toBe(true); expect((await chunks.get()).empty).toBe(true);
     const absent = await run(commit); expect(absent.code).not.toBe(0); expect(absent.output).toContain("matching Round 2 finalist");
     expect((await cards.get()).empty).toBe(true); expect((await chunks.get()).empty).toBe(true);
     const certData = plan.map(entry => certificateDocument(entry, png));
@@ -65,6 +80,14 @@ suite("Finalist card CLI isolated emulator", () => {
     const lastChunk = chunks.doc(`${first.file_id}_3`);
     await lastChunk.delete(); expect((await run(verify)).code).not.toBe(0); await success(commit);
     await lastChunk.update({ data: Buffer.from("corrupt") }); expect((await run(verify)).code).not.toBe(0); await success(commit);
+    // A reviewed replacement may publish a new hash, but old downloads/imports
+    // can still reference the previous version: do not delete its chunks.
+    const replacement = Buffer.from(original); replacement[png.length] = 1;
+    writeFileSync(plan[0].path, replacement); writeProvenance();
+    await success(commit);
+    expect((await cards.doc(plan[0].hash).get()).get("file_id")).not.toBe(first.file_id);
+    expect((await lastChunk.get()).exists).toBe(true);
+    expect((await chunks.doc(`${first.file_id}_0`).get()).exists).toBe(true);
     await cards.doc("stale-card").set(first);
     await cards.doc("future-card").set({ ...first, edition: "ascent-2027" });
     await cards.doc("other-asset").set({ ...first, asset_type: "other" });

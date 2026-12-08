@@ -1,4 +1,5 @@
 /** Imports original finalist card PNGs using the frozen certificate identity mapping. */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,9 +9,17 @@ import { buildPlan as certificatePlan, fileDocument as certificateDocument, pars
 import { chunkBuffer, checkReassembled, groupsOf } from "./import-certificates";
 
 export function parseArgs(args: readonly string[]) {
-  const options = certificateArgs(["--tier", "finalist", "--dir", "finals-email/finalist-cards/png", ...args]);
+  let provenance = "finals-email/finalist-cards/provenance.json";
+  const remaining: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== "--provenance") { remaining.push(args[i]); continue; }
+    const value = args[++i];
+    if (!value || value.startsWith("--")) throw new Error("--provenance needs a value.");
+    provenance = value;
+  }
+  const options = certificateArgs(["--tier", "finalist", "--dir", "finals-email/finalist-cards/png", ...remaining]);
   if (options.tier !== "finalist") throw new Error("Finalist cards require tier finalist.");
-  return options;
+  return { ...options, provenance };
 }
 export function buildPlan(manifest: string, emails: string, dir: string, ranking: string) {
   return certificatePlan(manifest, emails, "finalist", dir, ranking);
@@ -20,6 +29,24 @@ export function fileDocument(entry: ReturnType<typeof buildPlan>[number], bytes:
   const doc = certificateDocument(entry, bytes);
   return { ...doc, asset_type: "finalist_card", file_id: `ascent-2026-card-${String(entry.rank).padStart(3, "0")}-${doc.file_sha256.slice(0, 12)}` };
 }
+/** Bind reviewed source bytes to identities before any database access or writes. */
+export function assertProvenance(source: string, plan: readonly (ReturnType<typeof buildPlan>[number] & { bytes: Buffer })[]) {
+  const value: unknown = JSON.parse(source);
+  const assets = value && typeof value === "object" ? (value as Record<string, unknown>).assets : undefined;
+  if (!Array.isArray(assets) || assets.length !== 30 || plan.length !== 30) throw new Error("Provenance must contain exactly 30 finalist cards.");
+  const seen = new Set<number>();
+  for (const asset of assets) {
+    if (!asset || typeof asset !== "object") throw new Error("Invalid provenance entry.");
+    const row = asset as Record<string, unknown>;
+    const entry = plan.find(item => item.rank === row.rank);
+    if (!entry || seen.has(entry.rank) || row.name !== entry.name || row.verification_code !== entry.code
+      || row.bytes !== entry.bytes.length || row.sha256 !== createHash("sha256").update(entry.bytes).digest("hex")) {
+      throw new Error(`Provenance mismatch at rank ${String(row.rank)}.`);
+    }
+    seen.add(entry.rank);
+  }
+}
+
 export function assertFinalistIdentity(entry: ReturnType<typeof buildPlan>[number], existing: Record<string, unknown> | undefined) {
   const expected = { edition: "ascent-2026", round: 2, tier: "finalist", rank: entry.rank, name: entry.name, team: entry.team, verification_code: entry.code };
   if (!existing || Object.entries(expected).some(([key, value]) => existing[key] !== value)) throw new Error(`Rank ${entry.rank}: matching Round 2 finalist certificate is required.`);
@@ -36,7 +63,8 @@ async function main() {
     const bytes = readFileSync(entry.path);
     return { ...entry, bytes, doc: fileDocument(entry, bytes) };
   });
-  console.log(`Validated ${plan.length} finalist cards.`);
+  assertProvenance(readFileSync(options.provenance, "utf8"), plan);
+  console.log(`Validated ${plan.length} finalist cards against reviewed provenance.`);
   if (!options.commit && !options.verify) { console.log("Dry run only. No writes."); return; }
   const projectId = process.env.FIREBASE_PROJECT_ID;
   assertProject(options.project, projectId);
@@ -68,14 +96,8 @@ async function main() {
     for (const group of groupsOf(stale, 400)) {
       const batch = db.batch(); group.forEach(id => batch.delete(recipients.doc(id))); await batch.commit();
     }
-    // Only card chunks for imported ranks can be superseded; certificate assets are untouched.
-    for (const entry of plan) {
-      const prefix = `ascent-2026-card-${String(entry.rank).padStart(3, "0")}-`;
-      const old = await files.where("file_id", ">=", prefix).where("file_id", "<=", `${prefix}\uf8ff`).get();
-      for (const group of groupsOf(old.docs.filter(doc => doc.get("file_id") !== entry.doc.file_id), 400)) {
-        const batch = db.batch(); group.forEach(doc => batch.delete(doc.ref)); await batch.commit();
-      }
-    }
+    // Retain superseded content-addressed chunks: another concurrent import or
+    // download may still reference them. Garbage collection is a separate task.
     console.log(`Imported ${plan.length} cards; removed ${stale.length} stale card recipients.`);
   }
   if (options.verify) {

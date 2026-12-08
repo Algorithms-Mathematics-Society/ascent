@@ -50,7 +50,7 @@ describe("optional finalist card", () => {
     expect(isCertificateSummary(finalist)).toBe(true);
     const markup = renderCard(finalist);
     expect(markup).toContain('href="/api/certificates/download?cert=finalist-card"');
-    expect(markup).toContain('download="finalist.png"');
+    expect(markup).not.toContain('download="finalist.png"');
     expect(markup).toContain("Download finalist card (PNG)");
     expect(markup).toContain("Download certificate (PNG)");
     expect(renderCard({ ...summary, tier: "finalist" })).not.toContain("Download finalist card");

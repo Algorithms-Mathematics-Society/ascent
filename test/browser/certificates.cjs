@@ -111,6 +111,20 @@ async function seed(id, { r1, r2, result, finalist, card }) {
    assert.equal(await page.getByRole('link',{name:'Download finalist card (PNG)',exact:true}).count(),scenario.card?1:0);
    const cookies=await context.cookies();const session=cookies.find(c=>c.name==='ascent_certificate_session');
    assert.ok(session?.httpOnly);assert.equal(session.sameSite,'Strict');
+   if(scenario.card){
+    // A card click after session loss must navigate to sign-in, never save HTML as PNG.
+    const unexpectedDownloads=[];
+    const capture=download=>unexpectedDownloads.push(download);
+    page.on('download',capture);
+    await context.clearCookies();
+    await page.getByRole('link',{name:'Download finalist card (PNG)',exact:true}).click();
+    await page.waitForURL(url=>['127.0.0.1','localhost'].includes(url.hostname)&&url.pathname==='/certificate'&&url.searchParams.get('expired')==='1');
+    await page.getByLabel('Registered email',{exact:true}).waitFor();
+    assert.equal(unexpectedDownloads.length,0);
+    page.off('download',capture);
+    await context.addCookies(cookies);await page.goto(`${base}/certificate`);
+    await page.getByRole('button',{name:'Sign out',exact:true}).waitFor();
+   }
    await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.getByLabel('Registered email',{exact:true}).waitFor();
    await page.waitForFunction(()=>window.blobAudit.created.every(u=>window.blobAudit.revoked.includes(u)));
    assert.equal((await context.request.get(`${base}/api/certificates/me`)).status(),401);

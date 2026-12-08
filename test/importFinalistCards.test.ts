@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { assertFinalistIdentity, assertProject, buildPlan, fileDocument, parseArgs, staleCardIds } from "../scripts/import-finalist-cards";
+import { assertProvenance, assertFinalistIdentity, assertProject, buildPlan, fileDocument, parseArgs, staleCardIds } from "../scripts/import-finalist-cards";
 import { ROUND2_CERTIFICATE_VERIFICATIONS as records } from "../src/content/round2CertificateVerifications";
 const manifest = "rank,tier,name,team,verify_code\n" + records.map(r => [r.rank, r.tier, `Person ${r.rank}`, `"${r.team.replaceAll('"', '""')}"`, r.code].join(",")).join("\n");
 const emails = JSON.stringify(Object.fromEntries(records.map(r => [r.rank, `person${r.rank}@example.test`])));
@@ -41,5 +42,29 @@ describe("Finalist card import guards", () => {
     const data = { edition: "ascent-2026", round: 2, tier: "finalist", asset_type: "finalist_card" };
     const existing = [{ id: "keep", data }, { id: "stale", data }, { id: "certificate", data: { ...data, asset_type: undefined } }, { id: "future", data: { ...data, edition: "ascent-2027" } }, { id: "r1", data: { ...data, round: 1 } }, { id: "participant", data: { ...data, tier: "round2" } }];
     expect(staleCardIds(existing, new Set(["keep"]))).toEqual(["stale"]);
+  });
+});
+
+
+describe("Reviewed finalist card provenance", () => {
+  const entries = () => plan().map(entry => ({ ...entry, bytes: Buffer.concat([png, Buffer.from(String(entry.rank))]) }));
+  const source = (rows: ReturnType<typeof entries>) => ({ assets: rows.map(entry => ({ rank: entry.rank, name: entry.name, verification_code: entry.code, bytes: entry.bytes.length, sha256: createHash("sha256").update(entry.bytes).digest("hex") })) });
+  it("requires explicit valid provenance options and accepts all reviewed assets", () => {
+    expect(parseArgs([]).provenance).toBe("finals-email/finalist-cards/provenance.json");
+    expect(parseArgs(["--provenance", "/tmp/reviewed.json"]).provenance).toBe("/tmp/reviewed.json");
+    expect(() => parseArgs(["--provenance"])).toThrow(/needs a value/);
+    const rows = entries();
+    expect(() => assertProvenance(JSON.stringify(source(rows)), rows)).not.toThrow();
+  });
+  it("rejects swapped, truncated, missing, duplicate, or identity-mismatched inputs", () => {
+    const rows = entries(); const reviewed = source(rows);
+    expect(() => assertProvenance(JSON.stringify(reviewed), rows.map((row, i) => ({ ...row, bytes: i === 0 ? rows[1].bytes : row.bytes })))).toThrow(/Provenance mismatch/);
+    expect(() => assertProvenance(JSON.stringify(reviewed), rows.map((row, i) => ({ ...row, bytes: i === 0 ? png : row.bytes })))).toThrow(/Provenance mismatch/);
+    expect(() => assertProvenance(JSON.stringify({ assets: reviewed.assets.slice(1) }), rows)).toThrow(/exactly 30/);
+    for (const change of [{ rank: 2 }, { name: "Wrong" }, { verification_code: "WRONG" }, { sha256: "wrong" }, { bytes: 1 }]) {
+      const assets = reviewed.assets.map((row, i) => i === 0 ? { ...row, ...change } : row);
+      expect(() => assertProvenance(JSON.stringify({ assets }), rows)).toThrow(/Provenance mismatch/);
+    }
+    expect(() => assertProvenance("{}", rows)).toThrow(/exactly 30/);
   });
 });

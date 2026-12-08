@@ -18,8 +18,8 @@ window.renderCertificate();
 (async () => {
   const bundle = await build({stdin:{contents:fixture,resolveDir:rootPath,loader:'tsx'},bundle:true,write:false,jsx:'automatic',define:{'process.env.NODE_ENV':'"development"'},plugins:[{name:'stub-next-link',setup(b){b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export default function Link(){return null}'}));}}]});
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
-  let serverDownloads = 0, finalistDownloads = 0;
-  const server = http.createServer((req,res) => {if(req.url.startsWith('/api/certificates/download')){serverDownloads++;if(req.url.includes('cert=finalist-card'))finalistDownloads++;res.setHeader('Content-Type','image/png');res.setHeader('Content-Disposition','attachment; filename="test-certificate.png"');res.end(png);return;}res.setHeader('Content-Type',req.url === '/bundle.js' ? 'application/javascript' : 'text/html');res.end(req.url === '/bundle.js' ? bundle.outputFiles[0].text : '<div id="root"></div><script src="/bundle.js"></script>');});
+  let serverDownloads = 0, finalistDownloads = 0, expired = false;
+  const server = http.createServer((req,res) => {if(req.url.startsWith('/api/certificates/download')){serverDownloads++;if(req.url.includes('cert=finalist-card'))finalistDownloads++;if(expired){res.statusCode=303;res.setHeader('Location','/certificate?expired=1');res.end();return;}res.setHeader('Content-Type','image/png');res.setHeader('Content-Disposition','attachment; filename="test-certificate.png"');res.end(png);return;}res.setHeader('Content-Type',req.url === '/bundle.js' ? 'application/javascript' : 'text/html');res.end(req.url === '/bundle.js' ? bundle.outputFiles[0].text : '<div id="root"></div><script src="/bundle.js"></script>');});
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const browser = await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.CHROMIUM_EXECUTABLE_PATH} : {})});
   try {
@@ -38,7 +38,7 @@ window.renderCertificate();
         return route.fulfill({contentType:'image/png',headers:{'Content-Disposition':'attachment; filename="test-certificate.png"'},body:png});
       });
       await page.goto(`http://127.0.0.1:${server.address().port}`);
-      await page.waitForFunction(()=>document.querySelector('a[download]'));
+      await page.getByRole('link',{name:'Download certificate (PNG)',exact:true}).waitFor();
       await page.getByRole('link',{name:'Download certificate (PNG)',exact:true}).click();
       const pendingLink=page.getByRole('link',{name:'Preparing certificate…',exact:true});
       await pendingLink.waitFor();
@@ -91,5 +91,42 @@ window.renderCertificate();
     }
     await page.close();
     console.log('PASS: finalist card downloads only on click; unavailable, malformed and nonfinalist actions absent');
+    // Exercise real native HTTP redirects: a download attribute would save this
+    // HTML response as a PNG instead of navigating back to the expired portal.
+    for (const scenario of ['card', 'failed-preview', 'pending-preview']) {
+      expired=false;
+      const expiredPage=await browser.newPage();
+      expiredPage.setDefaultTimeout(5000);
+      let pendingPreview;
+      await expiredPage.route('**/api/certificates/download?cert=round2',route=>{
+        if(route.request().resourceType() === 'fetch') {
+          if(scenario === 'pending-preview') {pendingPreview=route;return;}
+          return route.fulfill({status:503,body:'unavailable'});
+        }
+        return route.continue();
+      });
+      const unexpectedDownloads=[];
+      expiredPage.on('download',download=>unexpectedDownloads.push(download));
+      await expiredPage.goto(`http://127.0.0.1:${server.address().port}`);
+      await expiredPage.getByRole('link',{name:'Download certificate (PNG)',exact:true}).waitFor();
+      if(scenario === 'card') {
+        await expiredPage.evaluate(()=>window.renderCertificate({tier:'finalist',finalistCard:{filename:'card.png'}}));
+        await expiredPage.getByRole('link',{name:'Download finalist card (PNG)',exact:true}).waitFor();
+      } else if(scenario === 'failed-preview') {
+        await expiredPage.getByText('The preview couldn’t load. You can still download your certificate below.',{exact:true}).waitFor();
+      }
+      expired=true;
+      const destination=expiredPage.waitForURL('**/certificate?expired=1');
+      await expiredPage.getByRole('link',{name:scenario === 'card'?'Download finalist card (PNG)':'Download certificate (PNG)',exact:true}).click();
+      if(scenario === 'pending-preview') {
+        await expiredPage.getByRole('link',{name:'Preparing certificate…',exact:true}).waitFor();
+        await pendingPreview.fulfill({status:401,body:'expired'});
+      }
+      await destination;
+      assert.equal(unexpectedDownloads.length,0,'Expired redirect must navigate, never save HTML as PNG');
+      await expiredPage.close();
+      console.log('PASS: expired '+scenario+' navigates to portal without an HTML download');
+    }
+
   } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -49,3 +49,12 @@ describe("portalResults guard", () => {
     expect(portalResults({ round2: { ...base, checksTotal: null } })).toBeNull();
   });
 });
+
+
+describe("Round 2 certificate-only response", () => {
+  it("accepts a valid certificate even if both result and Round 1 certificate are absent", () => {
+    const round2Certificate = { ...certificate, tier: "round2" as const, team: "Test Team" };
+    expect(portalResults({ certificate: null, round2: null, round2Certificate })).toEqual({ certificate: null, round2: null, round2Certificate });
+    expect(portalResults({ round2Certificate: { ...certificate, tier: undefined } })).toBeNull();
+  });
+});

@@ -1098,6 +1098,38 @@ describe("Round 2 certificates", () => {
     mocks.store.set(`certificate_file_chunks/${doc.file_id}_0`, { file_id: doc.file_id, index: 0, data: FILE });
     return doc;
   }
+  it("signs in an account with only a Round 2 certificate and permits its download", async () => {
+    seedRound2Certificate();
+    const requested = await requestCode(post("/api/certificates/code", { email: EMAIL, botToken: "t" }));
+    expect(requested.status).toBe(202);
+    await flush();
+    expect(mocks.send).toHaveBeenCalledOnce();
+    const [, payload] = mocks.send.mock.calls[0];
+    const code = payload.subject.match(/(\d{6})$/)[1];
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code }));
+    expect(verified.status).toBe(200);
+    const body = await verified.json();
+    expect(body).toMatchObject({ ok: true, certificate: null, round2: null, round2Certificate: { tier: "round2", rank: 43 } });
+    const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
+    expect(await (await me(get("/api/certificates/me", cookie))).json()).toEqual(body);
+    const response = await download(get("/api/certificates/download?cert=round2", cookie));
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(FILE);
+    expect((await download(get("/api/certificates/download", cookie))).status).toBe(404);
+    expect((await verifyCode(post("/api/certificates/verify", { email: EMAIL, code }))).status).toBe(401);
+  });
+  it("rejects malformed certificate-only accounts at every authentication step", async () => {
+    const doc = seedRound2Certificate();
+    mocks.store.set(`round2_certificate_recipients/${emailHash}`, { ...doc, tier: "finalist" });
+    expect((await requestCode(post("/api/certificates/code", { email: EMAIL, botToken: "t" }))).status).toBe(202);
+    await flush();
+    expect(mocks.send).not.toHaveBeenCalled();
+    storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(verified.status).toBe(401);
+    expect(verified.headers.get("set-cookie")).toBeNull();
+    expect((await me(get("/api/certificates/me", signCertificateSession(emailHash).token))).status).toBe(401);
+  });
   it("returns both certificates after OTP and serves the selected file with integrity checks", async () => {
     seedRecipient(); seedRound2(); const doc = seedRound2Certificate(); storeCode("123456");
     const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));

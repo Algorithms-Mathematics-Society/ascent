@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  assertProject,
   buildRound2Plan,
   parseArgs,
   parseChecks,
@@ -49,6 +50,12 @@ function emails(count: number, tweak: (rank: number) => string | undefined = () 
 }
 
 describe("Round 2 import: field parsing", () => {
+  it("requires an explicit matching project for connected operations", () => {
+    expect(() => assertProject({}, "demo-ascent-r2")).toThrow(/--project/);
+    expect(() => assertProject({ project: "production" }, "demo-ascent-r2")).toThrow(/--project/);
+    expect(() => assertProject({}, undefined)).toThrow(/--project/);
+    expect(() => assertProject({ project: "demo-ascent-r2" }, "demo-ascent-r2")).not.toThrow();
+  });
   it("maps results to outcomes and rejects unknown ones", () => {
     expect(parseOutcome("accepted")).toBe("accepted");
     expect(parseOutcome("partial")).toBe("partial");

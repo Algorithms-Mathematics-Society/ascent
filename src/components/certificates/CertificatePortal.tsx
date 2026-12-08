@@ -427,7 +427,7 @@ export default function CertificatePortal({
             Your results
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-white/70 sm:text-lg">
-            Round 2 results and Round 1 certificates. Enter the email you
+            Round 2 results and certificates from both rounds. Enter the email you
             registered with and we’ll send you a one-time code.
           </p>
         </div>
@@ -671,30 +671,32 @@ export default function CertificatePortal({
                 <Round2Result ref={doneHeading} summary={results.round2} />
               ) : null}
               {results.round2Certificate ? (
-                <div className="mt-10 border-t border-ascent-border pt-8">
-                  <CertificateReady summary={results.round2Certificate} image={round2Image} busy={busy} onSignOut={() => void signOut()} onAnnounce={setAnnouncement} />
+                <div className={results.round2 ? "mt-10 border-t border-ascent-border pt-8" : undefined}>
+                  <CertificateReady
+                    ref={results.round2 ? undefined : doneHeading}
+                    summary={results.round2Certificate}
+                    image={round2Image}
+                    onAnnounce={setAnnouncement}
+                  />
                 </div>
               ) : null}
               {results.certificate ? (
                 <div
                   className={
-                    results.round2
+                    results.round2 || results.round2Certificate
                       ? "mt-10 border-t border-ascent-border pt-8"
                       : undefined
                   }
                 >
                   <CertificateReady
-                    ref={results.round2 ? undefined : doneHeading}
+                    ref={results.round2 || results.round2Certificate ? undefined : doneHeading}
                     summary={results.certificate}
                     image={imageJob}
-                    busy={busy}
-                    onSignOut={() => void signOut()}
                     onAnnounce={setAnnouncement}
                   />
                 </div>
-              ) : (
-                <SessionFooter busy={busy} onSignOut={() => void signOut()} />
-              )}
+              ) : null}
+              <SessionFooter busy={busy} onSignOut={() => void signOut()} />
             </>
           ) : null}
         </section>

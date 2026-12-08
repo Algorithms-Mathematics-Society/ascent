@@ -75,12 +75,14 @@ export async function issueCertificateCode(
   try {
     const config = getEmailConfig();
     if (!config) return;
-    // A code goes to anyone with a Round 1 certificate or a Round 2 result.
-    const [recipient, round2] = await Promise.all([
+    // Read eligibility directly so a removed record cannot issue a code from cache.
+    const [recipient, round2, round2Certificate] = await Promise.all([
       getCertificateRecipient(emailHash),
       getRound2Result(emailHash),
+      adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash).get()
+        .then(snapshot => parseRound2Recipient(snapshot.data())),
     ]);
-    const name = recipient?.name ?? round2?.name;
+    const name = recipient?.name ?? round2?.name ?? round2Certificate?.name;
     if (!name) return;
     const code = generateCertificateCode();
     const now = Date.now();

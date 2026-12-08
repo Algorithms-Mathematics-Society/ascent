@@ -5,7 +5,7 @@
  * Usage (dry run is the default, nothing is written):
  *   npm run results:import-round2 -- [--csv <path>] [--emails <json>]
  *   npm run results:import-round2 -- --commit --project <firebase-project-id> [--verify]
- *   npm run results:import-round2 -- --verify
+ *   npm run results:import-round2 -- --verify --project <firebase-project-id>
  *
  * Inputs stay local. Emails are never printed, only masked (a***@domain).
  * The CSV columns `summary` (coaching feedback) and `circumstance` (staff
@@ -352,9 +352,8 @@ function printPlan(plan: Round2Entry[]) {
 }
 
 async function commitPlan(plan: Round2Entry[], options: CliOptions) {
+  assertProject(options, process.env.FIREBASE_PROJECT_ID);
   const { db, serverTimestamp, projectId, emulator } = await initDb();
-  if (options.project !== projectId)
-    throw new Error("--project must equal FIREBASE_PROJECT_ID.");
   console.log(
     `\nWriting to project ${projectId}${emulator ? " (EMULATOR)" : ""}.`,
   );
@@ -371,7 +370,7 @@ async function commitPlan(plan: Round2Entry[], options: CliOptions) {
   // Only after every new document is written: remove Round 2 documents from
   // an earlier import whose email is no longer in the set.
   const keep = new Set(plan.map((entry) => entry.hash));
-  const existing = await collection.where("round", "==", ROUND).select().get();
+  const existing = await collection.where("round", "==", ROUND).where("edition", "==", EDITION).select().get();
   const stale = existing.docs.filter((snap) => !keep.has(snap.id));
   for (const group of groupsOf(stale, BATCH_SIZE)) {
     const batch = db.batch();
@@ -383,7 +382,13 @@ async function commitPlan(plan: Round2Entry[], options: CliOptions) {
   );
 }
 
-async function verifyPlan(plan: Round2Entry[]): Promise<boolean> {
+export function assertProject(options: Pick<CliOptions, "project">, projectId: string | undefined) {
+  if (!projectId || options.project !== projectId)
+    throw new Error("--project must equal FIREBASE_PROJECT_ID.");
+}
+
+async function verifyPlan(plan: Round2Entry[], options: CliOptions): Promise<boolean> {
+  assertProject(options, process.env.FIREBASE_PROJECT_ID);
   const { db, projectId, emulator } = await initDb();
   console.log(
     `\nVerifying project ${projectId}${emulator ? " (EMULATOR)" : ""}.`,
@@ -408,7 +413,7 @@ async function verifyPlan(plan: Round2Entry[]): Promise<boolean> {
       }
     });
   }
-  const stored = await collection.where("round", "==", ROUND).select().get();
+  const stored = await collection.where("round", "==", ROUND).where("edition", "==", EDITION).select().get();
   const keep = new Set(plan.map((entry) => entry.hash));
   const extra = stored.docs.filter((snap) => !keep.has(snap.id)).length;
   console.log(
@@ -429,7 +434,7 @@ async function main() {
     console.log(
       "\nDry run only. Re-run with --commit --project <id> to write.",
     );
-  if (options.verify && !(await verifyPlan(plan))) process.exitCode = 1;
+  if (options.verify && !(await verifyPlan(plan, options))) process.exitCode = 1;
 }
 
 const invokedDirectly =

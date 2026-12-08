@@ -63,7 +63,7 @@ export function portalResults(data: CertificateResponse): PortalResults | null {
   const certificate = isCertificateSummary(data.certificate) ? data.certificate : null;
   const round2 = isRound2Summary(data.round2) ? data.round2 : null;
   const round2Certificate = isCertificateSummary(data.round2Certificate) && ["finalist", "round2"].includes(data.round2Certificate.tier ?? "") ? data.round2Certificate : null;
-  return certificate || round2 ? { certificate, round2, ...(round2Certificate ? { round2Certificate } : {}) } : null;
+  return certificate || round2 || round2Certificate ? { certificate, round2, ...(round2Certificate ? { round2Certificate } : {}) } : null;
 }
 
 /** Keeps the timer running while the body is read too, since either part can stall. */

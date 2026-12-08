@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     // consume, failure record, and the certificate and Round 2 records.
     const result = await redeemCertificateCode(emailHash, code);
     if (result.status === "email_limited") return reply({ error: "Too many incorrect codes for this email. Try again in an hour, or contact team@amshq.in." }, 429);
-    if (result.status === "invalid" || (!result.recipient && !result.round2)) return reply({ error: INVALID_CODE }, 401);
+    if (result.status === "invalid" || (!result.recipient && !result.round2 && !result.round2Certificate)) return reply({ error: INVALID_CODE }, 401);
     if (result.recipient) rememberCertificateRecipient(emailHash, result.recipient);
     if (result.round2) rememberRound2Result(emailHash, result.round2);
     const round2Certificate = result.round2Certificate;

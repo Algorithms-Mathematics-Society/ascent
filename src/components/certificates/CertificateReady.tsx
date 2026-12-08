@@ -60,14 +60,12 @@ type CertificateReadyProps = {
   summary: CertificateSummary;
   /** Started by the portal as soon as a session exists, usually before this card mounts. */
   image: CertificateImageJob | null;
-  busy: boolean;
-  onSignOut: () => void;
   onAnnounce: (message: string) => void;
 };
 
 const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
   function CertificateReady(
-    { summary, image, busy, onSignOut, onAnnounce },
+    { summary, image, onAnnounce },
     heading,
   ) {
     // One transfer serves both the preview and the download: the portal
@@ -271,20 +269,6 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
             </dd>
           </div>
         </dl>
-
-        <div className="mt-5 flex flex-col gap-2 text-xs leading-5 text-ascent-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            This session lasts 30 minutes. Sign out when using a shared device.
-          </p>
-          <button
-            type="button"
-            onClick={onSignOut}
-            disabled={busy}
-            className="inline-flex min-h-11 items-center self-start rounded-control px-1 text-sm font-medium text-ascent-muted underline underline-offset-4 hover:text-ascent-ink disabled:cursor-wait sm:self-auto"
-          >
-            {busy ? "Signing out…" : "Sign out"}
-          </button>
-        </div>
       </div>
     );
   },

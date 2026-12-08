@@ -237,7 +237,7 @@ export type PortalResults = {
 /**
  * Resolve a session cookie value to everything the holder can see: the
  * Round 1 certificate and the Round 2 result, either of which may be absent.
- * Null when the session is invalid or neither exists.
+ * Null when the session is invalid or no result or certificate exists.
  */
 export async function portalResultsForSession(
   token: unknown,
@@ -249,7 +249,7 @@ export async function portalResultsForSession(
     getCachedRound2Result(claims.emailHash),
     getRound2CertificateRecipient(claims.emailHash),
   ]);
-  if (!recipient && !round2) return null;
+  if (!recipient && !round2 && !round2Certificate) return null;
   return {
     certificate: recipient ? buildCertificateSummary(recipient) : null,
     round2Certificate: round2Certificate ? buildCertificateSummary(round2Certificate) : null,

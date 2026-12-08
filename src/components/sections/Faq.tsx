@@ -11,9 +11,9 @@ export default function Faq() {
       <Container>
         <div className="grid gap-12 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1.38fr)] lg:gap-20">
           <SectionHeading
-            eyebrow="Before you register"
+            eyebrow="Before the finals"
             title="Common questions"
-            lede="Who can enter, how scoring works, and what to expect after registration."
+            lede="Attendance, travel, what to bring, and where to find your results."
           />
 
           <dl className="border-t border-ascent-border">

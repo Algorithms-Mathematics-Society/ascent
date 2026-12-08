@@ -19,6 +19,9 @@ function LegalLinks() {
 }
 
 const FOOTER_LINKS = [
+  { label: "Finals details", href: "/#finals" },
+  { label: "Round 2 results", href: "/results/round-2" },
+  { label: "Download certificates", href: "/certificate" },
   { label: "Round 1 results", href: "/results" },
   { label: "Verify certificate", href: "/verify" },
   { label: "About", href: "/#about" },
@@ -27,7 +30,7 @@ const FOOTER_LINKS = [
   { label: "FAQ", href: "/#faq" },
   { label: "Eligibility", href: "/eligibility" },
   { label: "Syllabus", href: "/syllabus" },
-  { label: "Register", href: "/register" },
+
 ] as const;
 
 interface FooterProps {

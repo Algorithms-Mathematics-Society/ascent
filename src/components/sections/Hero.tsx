@@ -46,7 +46,7 @@ export default function Hero() {
               </p>
             ) : null}
 
-            {REGISTRATION_CLOSED ? <p className="mt-3 text-sm leading-6 text-ascent-muted">{ROUND_ONE_REGISTRANTS} registrants · Top 5 teams go through to the finals on 20 December</p> : null}
+            {REGISTRATION_CLOSED ? <p className="mt-3 text-sm leading-6 text-ascent-muted">{ROUND_ONE_REGISTRANTS} registrants · Selected finalists meet at IIT Bombay on 20 December 2026</p> : null}
 
             <div className={`${REGISTRATION_CLOSED ? "mt-4" : "mt-7 sm:mt-8"} flex flex-wrap items-center gap-3`}>
               {REGISTRATION_CLOSED ? (
@@ -59,12 +59,12 @@ export default function Hero() {
                 </Button>
               )}
               <Button
-                href="#tracks"
+                href="#finals"
                 variant="secondary"
                 size="lg"
                 className="w-full sm:w-64"
               >
-                See the three rounds
+                Finals details
               </Button>
               <Button
                 href={community.whatsappUrl}

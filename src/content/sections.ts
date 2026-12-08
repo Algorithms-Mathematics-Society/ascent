@@ -61,7 +61,7 @@ export const COMPETITION_ROUNDS: CompetitionRound[] = [
     number: "03",
     phase: "Codebase finale",
     participation: "Finalists",
-    setting: "Mumbai · Tentative",
+    setting: "Lecture Hall 3 · IIT Bombay",
     focus: "Optimize a real codebase while preserving its required behaviour.",
   },
 ];
@@ -79,8 +79,8 @@ export const SCHEDULE_ISO = {
   roundOneEnds: "2026-10-24T16:00:00+05:30",
   roundTwoTest: "2026-12-01T00:00:00+05:30",
   roundTwo: "2026-12-06T00:00:00+05:30",
-  roundThree: "2026-12-20T00:00:00+05:30",
-  roundThreeEnds: "2026-12-20T23:59:59+05:30",
+  roundThree: "2026-12-20T10:00:00+05:30",
+  roundThreeEnds: "2026-12-20T21:00:00+05:30",
 } as const;
 
 export const TIMELINE: TimelinePhase[] = [
@@ -106,46 +106,46 @@ export const TIMELINE: TimelinePhase[] = [
   },
   {
     phase: "Finals: Mastery",
-    timing: "20 December 2026 · Next",
-    body: "Selected finalists advance directly to the finals on 20 December. Check your registered email for instructions.",
+    timing: "20 December 2026 · 10:00 am IST · Next",
+    body: "Finals take place at Lecture Hall 3, IIT Bombay, Powai, from 10:00 am to 9:00 pm IST. Invited finalists should confirm attendance by email to team@amshq.in by 11 December.",
   },
 ];
 
 export const FAQ: FaqItem[] = [
   {
-    q: "Who can register?",
-    a: "Registration is open to candidates in India and across the Asia-Pacific region. Seats for candidates outside India are limited to 100 for this edition. Advancement depends on the qualification process and your contest results.",
+    q: "When and where are the finals?",
+    a: "Sunday 20 December 2026, from 10:00 am to 9:00 pm IST at Lecture Hall 3, IIT Bombay, Powai. Allow time for entry at the campus gate and the walk to the hall.",
+  },
+  {
+    q: "How do I confirm my attendance?",
+    a: "Invited finalists should email team@amshq.in by Friday 11 December 2026 with their full name and ‘Attending’ or ‘Not attending’. Please email the team directly; the notification sender does not receive replies.",
+  },
+  {
+    q: "What if I am on the reserve list?",
+    a: "Email team@amshq.in by 11 December with your full name and ‘Available’ or ‘Not available’. If a place opens, the team will email you directly. Wait for a confirmed place before booking travel; reimbursement applies only to confirmed finalists.",
+  },
+  {
+    q: "Are travel and accommodation covered?",
+    a: "Confirmed finalists book and pay for their own travel. Round-trip travel to Mumbai is reimbursed up to ₹6,000 against tickets and receipts. Accommodation is not provided. Book your return after 9:00 pm and allow time to reach your station or airport.",
+  },
+  {
+    q: "What should I bring?",
+    a: "Bring your own laptop and charger, with a C++ compiler and editor installed and tested, a government photo ID and your physical college ID. An extension cord, pen and notebook are useful. Keep your travel tickets and receipts.",
+  },
+  {
+    q: "Are meals provided?",
+    a: "Breakfast, lunch and evening snacks are provided. Dinner is not included, so plan your own for the evening.",
+  },
+  {
+    q: "Where can I find my results and certificates?",
+    a: "Round 2 standings are on the results page. Use the certificate portal with your registered email and emailed code to see the certificates available to your account. Contact team@amshq.in from your registered email if a file or detail needs checking.",
+  },
+  {
+    q: "Can I still register?",
+    a: "Registration, Round 1 and Round 2 are complete. Finals attendance is by invitation; an entry status or certificate alone does not confirm a finals place.",
   },
   {
     q: "What determines my score?",
-    a: "Correctness comes first: an incorrect solution does not score. In Round 1 your rank then comes from how quickly you submit correct answers. From Round 2 onward, valid solutions are measured against a common baseline and the performance improvement drives the ranking. The syllabus describes each round in detail.",
-  },
-  {
-    q: "Do I need a team when I register?",
-    a: "No. Registration and Round 1 are individual. For Round 2, AMS will assign selected participants to teams using a matching algorithm.",
-  },
-  {
-    q: "Which compiler and hardware will be used?",
-    a: "The competition uses C++20. The exact compiler, flags, target hardware, allowed libraries, and measurement method will be published with the official rules before the qualifier.",
-  },
-  {
-    q: "When are registration and the competition rounds?",
-    a: "Registration, Round 1 and Round 2 are complete. Selected finalists advance directly to the finals on 20 December 2026. Check your registered email for instructions.",
-  },
-  {
-    q: "How did Round 2 work?",
-    a: "Round 2 took place online in the AMS Access app on 6 December 2026, following the platform test on 1 December. AMS assigned participants to teams, with in-app voice chat for collaboration. Round 2 results are available.",
-  },
-  {
-    q: "What happens after I submit the form?",
-    a: "Check your email and mobile number carefully before you submit, because they are how the Ascent team reaches you. After you submit, the page confirms your registration and shows your entry reference, and a confirmation email is sent to the address you gave. You can view your entry at any time from the entry status page. If anything is wrong, email team@amshq.in and we will reply within 24 to 48 hours.",
-  },
-  {
-    q: "What do I need to sit Round 1?",
-    a: "Round 1 runs on AMS Access, our proctored competition application. Windows, macOS and Linux are supported, and screen recording may be required. You can download AMS Access and test your setup from 15 October 2026, ahead of the round on 24 October. Full requirements are at https://www.amsaccess.com. If your machine cannot run it, email team@amshq.in and we will help you sort it out.",
-  },
-  {
-    q: "Is there an entry fee?",
-    a: "No. Registration for Ascent is free.",
+    a: "Correctness comes first: an incorrect solution does not score. In Round 1 your rank then comes from how quickly you submit correct answers. From Round 2 onward, valid solutions are measured against a common baseline and the performance improvement drives the ranking. Follow the official instructions for the relevant round.",
   },
 ];

@@ -66,9 +66,10 @@ export default function StructuredData() {
           },
           {
             "@type": "Place",
-            name: "Mumbai",
+            name: "Lecture Hall 3, IIT Bombay",
             address: {
               "@type": "PostalAddress",
+              streetAddress: "IIT Bombay, Powai",
               addressLocality: "Mumbai",
               addressRegion: "Maharashtra",
               addressCountry: "IN",
@@ -79,7 +80,7 @@ export default function StructuredData() {
           "@type": "Offer",
           price: 0,
           priceCurrency: "INR",
-          availability: "https://schema.org/InStock",
+          availability: "https://schema.org/SoldOut",
           validFrom: SCHEDULE_ISO.registrationOpens,
           validThrough: SCHEDULE_ISO.registrationCloses,
           url: `${SITE_ORIGIN}/register`,

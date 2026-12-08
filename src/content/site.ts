@@ -12,7 +12,7 @@ export const site = {
   seo: {
     title: "Ascent | C++ Performance Competition",
     description:
-      "Ascent is a C++ optimization competition spanning an individual qualifier, an online team round in AMS Access, and a real-codebase finale.",
+      "Ascent is a C++ optimization competition. Finals take place on 20 December 2026 at IIT Bombay, Mumbai. Find results, certificates and finalist travel details.",
   },
 
   /**

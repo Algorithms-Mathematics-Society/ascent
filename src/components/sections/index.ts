@@ -6,3 +6,4 @@ export { default as Timeline } from "./Timeline";
 export { default as Sponsors } from "./Sponsors";
 export { default as RegistrationCta } from "./RegistrationCta";
 export { default as Faq } from "./Faq";
+export { default as Finals } from "./Finals";

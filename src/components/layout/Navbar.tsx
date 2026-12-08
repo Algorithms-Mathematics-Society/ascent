@@ -10,13 +10,13 @@ interface NavbarProps {
 }
 
 const PUBLIC_LINKS = [
-  { label: "About", href: "#about" },
+  { label: "Finals", href: "#finals" },
   { label: "Format", href: "#tracks" },
   { label: "Timeline", href: "#timeline" },
   { label: "FAQ", href: "#faq" },
   { label: "Eligibility", href: "/eligibility" },
   { label: "Syllabus", href: "/syllabus" },
-  { label: "Results", href: "/results" },
+  { label: "Certificates", href: "/certificate" },
 ] as const;
 
 function NavigationLink(props: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {

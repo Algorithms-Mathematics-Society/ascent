@@ -1,7 +1,6 @@
 // src/components/sections/RegistrationCta.tsx
 import { ArrowRight } from "lucide-react";
 import { Button, Container } from "@/components/ui";
-import { site } from "@/content/site";
 import { REGISTRATION_CLOSED } from "@/lib/registrationLaunch";
 import DeferredCtaOptimizationCurrent from "./DeferredCtaOptimizationCurrent";
 
@@ -14,7 +13,7 @@ const REGISTRATION_FACTS = [
 export default function RegistrationCta() {
   return (
     <section
-      id="prizes"
+      id="participant-resources"
       className="relative isolate scroll-mt-16 overflow-hidden bg-ascent-brand py-16 text-ascent-on-brand sm:py-20"
     >
       <DeferredCtaOptimizationCurrent />
@@ -25,17 +24,17 @@ export default function RegistrationCta() {
         >
           <div data-cta-obstacle>
             <p className="font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ascent-on-brand/70">
-              Competition entry
+              Participant resources
             </p>
             {REGISTRATION_CLOSED ? (
               <>
                 <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
-                  Registration is closed.
+                  Your results and certificates.
                 </h2>
                 <p className="mt-4 max-w-2xl text-base leading-7 text-ascent-on-brand/75 sm:text-lg">
-                  {site.registration.closedCount} people registered for Ascent
-                  ’26. The field for Round 1 is set. Registered entrants can
-                  check their decision on the entry status page.
+                  Round 1 and Round 2 are complete. Sign in with your registered
+                  email to see the certificates available to your account.
+                  Selected finalists should check their invitation and confirm attendance.
                 </p>
               </>
             ) : (
@@ -69,8 +68,8 @@ export default function RegistrationCta() {
             className="flex flex-col items-start gap-4 lg:items-end"
           >
             {REGISTRATION_CLOSED ? (
-              <Button href="/register/status" size="lg" variant="secondary">
-                Check entry status
+              <Button href="/certificate" size="lg" variant="secondary">
+                Open certificate portal
                 <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </Button>
             ) : (

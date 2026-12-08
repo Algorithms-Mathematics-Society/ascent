@@ -5,6 +5,7 @@ import StructuredData from "@/components/seo/StructuredData";
 import Footer from "@/components/layout/Footer";
 import {
   Hero,
+  Finals,
   About,
   Tracks,
   Sponsors,
@@ -22,6 +23,7 @@ export default function Home() {
       <Navbar />
       <main id="top" tabIndex={-1}>
         <Hero />
+        <Finals />
         <About />
         <Tracks />
         <Sponsors />

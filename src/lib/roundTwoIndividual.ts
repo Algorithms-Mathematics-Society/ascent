@@ -4,10 +4,15 @@ import { ROUND_TWO_RESULTS } from "@/content/roundTwoResults";
 export type RoundTwoIndividualResult = {
   username: string;
   rank: number;
+  /** Individual ranks 1 to ROUND_TWO_FINALIST_RANKS go through to the finals. */
+  finalist: boolean;
   teamStanding: { team: string; rank: number; qualified: boolean } | null;
 };
 
-export type RoundTwoIndividualResponse = { result: RoundTwoIndividualResult; totalParticipants: number };
+export const ROUND_TWO_FINALIST_RANKS = 30;
+
+/** No participant count: the field size is not published. */
+export type RoundTwoIndividualResponse = { result: RoundTwoIndividualResult };
 
 /** The six ranked teams from the published team standings, by team name. */
 export function teamStandingFor(team: string): RoundTwoIndividualResult["teamStanding"] {
@@ -20,9 +25,9 @@ export function isRoundTwoIndividualResponse(value: unknown): value is RoundTwoI
   const record = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
   const integer = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is number =>
     typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
-  if (!record(value) || !record(value.result) || !integer(value.totalParticipants, 1)) return false;
+  if (!record(value) || !record(value.result)) return false;
   const r = value.result;
-  if (typeof r.username !== "string" || !integer(r.rank, 1, value.totalParticipants)) return false;
+  if (typeof r.username !== "string" || !integer(r.rank, 1) || r.finalist !== (r.rank <= ROUND_TWO_FINALIST_RANKS)) return false;
   if (r.teamStanding === null) return true;
   if (!record(r.teamStanding) || typeof r.teamStanding.team !== "string") return false;
   const expected = teamStandingFor(r.teamStanding.team);

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export default async function RoundTwoResultsPage() {
   // Validate the release data at build time.
-  const individual = await getRoundTwoIndividual();
+  await getRoundTwoIndividual();
   return (
     <>
       <Navbar page="results" />
@@ -38,7 +38,7 @@ export default async function RoundTwoResultsPage() {
             {ROUND_TWO_RESULTS.congratulations}
           </p>
         </RoundTwoHeader>
-        <IndividualResult totalParticipants={individual.size} />
+        <IndividualResult />
         <Standings />
       </main>
       <Footer homeHref="/" />

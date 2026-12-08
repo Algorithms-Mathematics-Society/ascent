@@ -6,7 +6,6 @@ import { SITE_ORIGIN } from "@/content/site";
 import { normalizeResultUsername } from "@/lib/results";
 import { isRoundTwoIndividualResponse, type RoundTwoIndividualResponse } from "@/lib/roundTwoIndividual";
 import ConstellationPlate from "./ConstellationPlate";
-import TeamBadge from "./TeamBadge";
 
 const LINKEDIN_URL = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`${SITE_ORIGIN}/results/round-2`)}`;
 const ORDINAL = ["", "first", "second", "third", "fourth", "fifth", "sixth"];
@@ -61,13 +60,18 @@ function Card({ data, onReset }: { data: RoundTwoIndividualResponse; onReset: ()
               Your Round 2 rank.
             </h3>
             <p className="mt-3 text-base leading-7 text-white/80 print:text-ascent-muted">Ascent 2026 semifinal · 6 December 2026</p>
+            {r.finalist ? (
+              <p className="mt-4 inline-flex items-center gap-2 rounded-control border border-ascent-gold/60 bg-ascent-gold/[0.12] px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-ascent-gold print:text-ascent-gold-ink">
+                <Trophy size={14} aria-hidden="true" /> Through to the finals · 20 December
+              </p>
+            ) : null}
           </div>
           <div className="shrink-0 rounded-control border border-white/20 bg-white/[0.06] px-6 py-4 text-center print:border-ascent-border-strong print:bg-white">
             <span className="block font-mono text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-white/60 print:text-ascent-muted">Individual rank</span>
             <strong className="mt-1 block font-display text-6xl leading-none tabular-nums">
               <small className="text-2xl text-ascent-gold print:text-ascent-gold-ink">#</small>{r.rank}
             </strong>
-            <span className="mt-1 block text-xs text-white/60 print:text-ascent-muted">of {data.totalParticipants} semifinalists</span>
+            <span className="mt-1 block text-xs text-white/60 print:text-ascent-muted">Round 2 standings</span>
           </div>
         </div>
       </div>
@@ -87,7 +91,6 @@ function Card({ data, onReset }: { data: RoundTwoIndividualResponse; onReset: ()
                   ? `Your team finished ${ORDINAL[team.rank]} and goes through to the finals on 20 December 2026.`
                   : `Your team finished ${ORDINAL[team.rank]} in the team standings.`}
               </p>
-              {team.qualified ? <TeamBadge className="mt-2" label="Through to the finale" selected /> : null}
             </div>
             {team.qualified ? <Trophy size={28} strokeWidth={1.4} aria-hidden="true" className="hidden shrink-0 text-ascent-gold-ink sm:ml-auto sm:block" /> : null}
           </div>
@@ -114,7 +117,7 @@ function Card({ data, onReset }: { data: RoundTwoIndividualResponse; onReset: ()
 }
 
 /** Round 2 individual lookup by AMS Access username, the Round 1 pattern. */
-export default function IndividualResult({ totalParticipants }: { totalParticipants: number }) {
+export default function IndividualResult() {
   const [username, setUsername] = useState("");
   const [data, setData] = useState<RoundTwoIndividualResponse | null>(null);
   const [error, setError] = useState("");
@@ -171,8 +174,8 @@ export default function IndividualResult({ totalParticipants }: { totalParticipa
             Your Round 2 result.
           </h2>
           <p className="mt-4 text-base leading-7 text-ascent-muted">
-            Each of the {totalParticipants} semifinalists has an individual rank. Members of the six ranked teams also see
-            their team rank and team.
+            Every semifinalist has an individual rank, and the top 30 go through to the finals. Members of the six ranked
+            teams also see their team rank and team.
           </p>
         </header>
 

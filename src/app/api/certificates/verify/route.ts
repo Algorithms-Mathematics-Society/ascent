@@ -7,7 +7,8 @@ import logger, { genReqId } from "@/lib/logger";
 import { clientIp } from "@/lib/botProtection";
 import { normalizeEmail } from "@/lib/validators";
 import { certificateVerifyIpWindow, redeemCertificateCode } from "@/lib/certificates/codes";
-import { buildCertificateSummary, rememberCertificateRecipient } from "@/lib/certificates/data";
+import { buildCertificateSummary, rememberRound2CertificateRecipient, rememberCertificateRecipient } from "@/lib/certificates/data";
+import { buildRound2Summary, rememberRound2Result } from "@/lib/certificates/round2";
 import {
   CERTIFICATE_COOKIE, CERTIFICATE_SESSION_TTL_SECONDS, certificateKey, normalizeCertificateCode, signCertificateSession,
 } from "@/lib/certificates/tokens";
@@ -48,13 +49,21 @@ export async function POST(request: NextRequest) {
     if (ip.overLimitIndex >= 0) return reply({ error: TOO_MANY_ATTEMPTS }, 429);
     if (rejection || !emailHash || !code) return rejection ?? reply({ error: "Invalid request." }, 400);
     // One per-user transaction: failure cap (across codes), code check and
-    // consume, failure record, and the recipient for the summary.
+    // consume, failure record, and the certificate and Round 2 records.
     const result = await redeemCertificateCode(emailHash, code);
     if (result.status === "email_limited") return reply({ error: "Too many incorrect codes for this email. Try again in an hour, or contact team@amshq.in." }, 429);
-    if (result.status === "invalid" || !result.recipient) return reply({ error: INVALID_CODE }, 401);
-    rememberCertificateRecipient(emailHash, result.recipient);
+    if (result.status === "invalid" || (!result.recipient && !result.round2)) return reply({ error: INVALID_CODE }, 401);
+    if (result.recipient) rememberCertificateRecipient(emailHash, result.recipient);
+    if (result.round2) rememberRound2Result(emailHash, result.round2);
+    const round2Certificate = result.round2Certificate;
+    if (round2Certificate) rememberRound2CertificateRecipient(emailHash, round2Certificate);
     const session = signCertificateSession(emailHash);
-    const response = reply({ ok: true, certificate: buildCertificateSummary(result.recipient) });
+    const response = reply({
+      ok: true,
+      round2Certificate: round2Certificate ? buildCertificateSummary(round2Certificate) : null,
+      certificate: result.recipient ? buildCertificateSummary(result.recipient) : null,
+      round2: result.round2 ? buildRound2Summary(result.round2, !result.recipient) : null,
+    });
     response.cookies.set(CERTIFICATE_COOKIE, session.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: CERTIFICATE_SESSION_TTL_SECONDS });
     return response;
   } catch (error) {

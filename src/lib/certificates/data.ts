@@ -6,13 +6,20 @@ import { verifyCertificateSession } from "./tokens";
 import {
   CERTIFICATE_ISSUED_ON,
   type CertificateSummary,
+  type Round2Summary,
 } from "./shared";
+import {
+  buildRound2Summary,
+  clearRound2Cache,
+  getCachedRound2Result,
+} from "./round2";
 
 export { CERTIFICATE_ISSUED_ON, type CertificateSummary };
 
 export const CERTIFICATE_RECIPIENTS = "certificate_recipients";
 export const CERTIFICATE_FILE_CHUNKS = "certificate_file_chunks";
 export const CERTIFICATE_CODES = "certificate_codes";
+export const ROUND2_CERTIFICATE_RECIPIENTS = "round2_certificate_recipients";
 const MAX_CHUNKS = 8;
 // Vercel caps a function response body at 4.5MB; the whole file is one response.
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -25,6 +32,8 @@ export type CertificateRecipient = {
   fileBytes: number;
   fileSha256: string;
   chunkCount: number;
+  tier?: "finalist" | "round2";
+  team?: string;
 };
 
 export class CertificateIntegrityError extends Error {
@@ -108,6 +117,37 @@ export function parseRecipient(
   };
 }
 
+export function parseRound2Recipient(data: Record<string, unknown> | undefined): CertificateRecipient | null {
+  if (!data || data.round !== 2 || (data.tier !== "finalist" && data.tier !== "round2") || typeof data.team !== "string" || !data.team.trim() || data.team.length > 200) return null;
+  const recipient = parseRecipient({ ...data, round: 1 });
+  if (!recipient || recipient.rank > 97 || (data.tier === "finalist") !== (recipient.rank <= 30)) return null;
+  if (!recipient.fileId.startsWith(`ascent-2026-r2-${String(recipient.rank).padStart(3, "0")}-`)) return null;
+  return { ...recipient, tier: data.tier, team: data.team };
+}
+
+const round2CertificateCache = new Map<string, { recipient: CertificateRecipient; expires: number }>();
+const round2CertificateReads = new Map<string, Promise<CertificateRecipient | null>>();
+export function rememberRound2CertificateRecipient(hash: string, recipient: CertificateRecipient) {
+  round2CertificateCache.delete(hash);
+  round2CertificateCache.set(hash, { recipient, expires: Date.now() + 60_000 });
+  if (round2CertificateCache.size > 500) round2CertificateCache.delete(round2CertificateCache.keys().next().value!);
+}
+export async function getRound2CertificateRecipient(emailHash: string): Promise<CertificateRecipient | null> {
+  if (!/^[a-f0-9]{64}$/.test(emailHash)) return null;
+  const cached = round2CertificateCache.get(emailHash);
+  if (cached && cached.expires > Date.now()) return cached.recipient;
+  round2CertificateCache.delete(emailHash);
+  const pending = round2CertificateReads.get(emailHash);
+  if (pending) return pending;
+  const read = adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash).get().then(snapshot => {
+    const recipient = snapshot.exists ? parseRound2Recipient(snapshot.data()) : null;
+    if (recipient) rememberRound2CertificateRecipient(emailHash, recipient);
+    return recipient;
+  }).finally(() => { round2CertificateReads.delete(emailHash); });
+  round2CertificateReads.set(emailHash, read);
+  return read;
+}
+
 export function buildCertificateSummary(
   recipient: CertificateRecipient,
 ): CertificateSummary {
@@ -116,8 +156,9 @@ export function buildCertificateSummary(
     rank: recipient.rank,
     verificationCode: recipient.verificationCode,
     verifyUrl: `${SITE_ORIGIN}/v/${recipient.verificationCode}`,
-    filename: certificateFilename(recipient.name),
-    issuedOn: CERTIFICATE_ISSUED_ON,
+    filename: recipient.tier ? `Ascent-26-${recipient.tier === "finalist" ? "Finalist" : "Round-2"}-Certificate-${certificateNameSlug(recipient.name)}.png` : certificateFilename(recipient.name),
+    issuedOn: recipient.tier ? "12 December 2026" : CERTIFICATE_ISSUED_ON,
+    ...(recipient.tier ? { tier: recipient.tier, team: recipient.team } : {}),
   };
 }
 
@@ -187,14 +228,33 @@ export async function getCachedCertificateRecipient(
   return read;
 }
 
-/** Resolve a session cookie value to the holder's certificate summary, or null. */
-export async function certificateSummaryForSession(
+export type PortalResults = {
+  certificate: CertificateSummary | null;
+  round2: Round2Summary | null;
+  round2Certificate: CertificateSummary | null;
+};
+
+/**
+ * Resolve a session cookie value to everything the holder can see: the
+ * Round 1 certificate and the Round 2 result, either of which may be absent.
+ * Null when the session is invalid or neither exists.
+ */
+export async function portalResultsForSession(
   token: unknown,
-): Promise<CertificateSummary | null> {
+): Promise<PortalResults | null> {
   const claims = verifyCertificateSession(token);
   if (!claims) return null;
-  const recipient = await getCachedCertificateRecipient(claims.emailHash);
-  return recipient ? buildCertificateSummary(recipient) : null;
+  const [recipient, round2, round2Certificate] = await Promise.all([
+    getCachedCertificateRecipient(claims.emailHash),
+    getCachedRound2Result(claims.emailHash),
+    getRound2CertificateRecipient(claims.emailHash),
+  ]);
+  if (!recipient && !round2) return null;
+  return {
+    certificate: recipient ? buildCertificateSummary(recipient) : null,
+    round2Certificate: round2Certificate ? buildCertificateSummary(round2Certificate) : null,
+    round2: round2 ? buildRound2Summary(round2, !recipient) : null,
+  };
 }
 
 /** Firestore bytes arrive as Buffer, Uint8Array or a Bytes-like object depending on the SDK. */
@@ -255,11 +315,14 @@ export function clearCertificateFileCache() {
   fileLoads.clear();
 }
 
-/** Drop every warm-instance cache (files and recipients). */
+/** Drop every warm-instance cache (files, recipients and Round 2 results). */
 export function clearCertificateCaches() {
   clearCertificateFileCache();
   recipientCache.clear();
   recipientReads.clear();
+  clearRound2Cache();
+  round2CertificateCache.clear();
+  round2CertificateReads.clear();
 }
 
 async function readCertificateFile(

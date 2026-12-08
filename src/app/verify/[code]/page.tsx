@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CertificateVerificationExperience from "@/components/verification/CertificateVerification";
-import { CERTIFICATE_VERIFICATIONS } from "@/content/certificateVerifications";
+import { ALL_CERTIFICATE_VERIFICATIONS } from "@/content/certificateVerifications";
 
 export const metadata: Metadata = {
   title: "Certificate verification | Ascent 2026",
@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export function generateStaticParams() {
-  return CERTIFICATE_VERIFICATIONS.map(({ code }) => ({ code }));
+  return ALL_CERTIFICATE_VERIFICATIONS.map(({ code }) => ({ code }));
 }
 
 export default function VerificationCodePage({ params }: { params: { code: string } }) {

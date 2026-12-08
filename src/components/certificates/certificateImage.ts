@@ -21,6 +21,7 @@ export type CertificateImageJob = {
 };
 
 type Options = {
+  url?: string;
   fetchImpl?: typeof fetch;
   createUrl?: (blob: Blob) => string;
   revokeUrl?: (url: string) => void;
@@ -28,6 +29,7 @@ type Options = {
 };
 
 export function startCertificateImage({
+  url = CERTIFICATE_IMAGE_URL,
   fetchImpl = (...args) => fetch(...args),
   createUrl = (blob) => URL.createObjectURL(blob),
   revokeUrl = (url) => URL.revokeObjectURL(url),
@@ -51,7 +53,7 @@ export function startCertificateImage({
 
   async function run() {
     armStall();
-    const response = await fetchImpl(CERTIFICATE_IMAGE_URL, {
+    const response = await fetchImpl(url, {
       cache: "no-store",
       signal: controller.signal,
     });

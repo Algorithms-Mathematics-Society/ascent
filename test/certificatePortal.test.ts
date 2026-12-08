@@ -763,15 +763,18 @@ describe("verify round trips", () => {
       `tx:_rate_limits_certificate_failures/${emailHash}`,
       `tx:certificate_codes/${emailHash}`,
       `tx:certificate_recipients/${emailHash}`,
+      `tx:round2_results/${emailHash}`,
+      `tx:round2_certificate_recipients/${emailHash}`,
     ]);
     expect(mocks.reads).toContain(`tx:certificate_recipients/${emailHash}`);
     expect(mocks.reads).toContain(`tx:certificate_codes/${emailHash}`);
     expect(mocks.reads.filter((read) => !read.startsWith("tx:"))).toEqual([]);
-    // /me right after verify is served from the warm cache: no round trip.
+    // /me right after verify serves the certificate from the warm cache. A
+    // missing Round 2 result is never cached, so that one read repeats.
     mocks.reads.length = 0;
     const cookie = response.cookies.get(CERTIFICATE_COOKIE)!.value;
     expect((await me(get("/api/certificates/me", cookie))).status).toBe(200);
-    expect(mocks.reads).toEqual([]);
+    expect(mocks.reads).toEqual([`get:round2_results/${emailHash}`, `get:round2_certificate_recipients/${emailHash}`]);
   });
   it("records a wrong guess in the same transaction and enforces the failure cap", async () => {
     storeCode("123456");
@@ -941,5 +944,186 @@ describe("warm-instance caches", () => {
     mocks.reads.length = 0;
     expect((await download(get("/api/certificates/download", token))).status).toBe(200);
     expect(mocks.reads).toEqual([]);
+  });
+});
+
+const round2Doc = {
+  edition: "ascent-2026",
+  round: 2,
+  rank: 12,
+  total: 97,
+  name: "Round Two Person",
+  team: "Team Lambda",
+  part: 2,
+  outcome: "accepted",
+  checks_passed: 19,
+  checks_total: 19,
+  score: 1031.391,
+  standing: "finalist",
+};
+const round2Summary = {
+  rank: 12,
+  total: 97,
+  team: "Team Lambda",
+  part: 2,
+  outcome: "accepted",
+  checksPassed: 19,
+  checksTotal: 19,
+  score: 1031.391,
+  standing: "finalist",
+};
+function seedRound2(extra: Record<string, unknown> = {}) {
+  mocks.store.set(`round2_results/${emailHash}`, { ...round2Doc, ...extra });
+}
+
+describe("Round 2 results", () => {
+  it("parses stored results fail-closed", async () => {
+    const { parseRound2Result } = await import("../src/lib/certificates/round2");
+    expect(parseRound2Result(round2Doc)).toMatchObject({ rank: 12, outcome: "accepted" });
+    expect(
+      parseRound2Result({ ...round2Doc, checks_passed: null, checks_total: null, outcome: "no_submission", rank: 41, standing: "participant" }),
+    ).toMatchObject({ checksPassed: null, checksTotal: null });
+    for (const bad of [
+      undefined,
+      { ...round2Doc, round: 1 },
+      { ...round2Doc, edition: "ascent-2025" },
+      { ...round2Doc, rank: 0 },
+      { ...round2Doc, rank: 98 },
+      { ...round2Doc, rank: 1.5 },
+      { ...round2Doc, total: "97" },
+      { ...round2Doc, name: " " },
+      { ...round2Doc, team: "" },
+      { ...round2Doc, part: 5 },
+      { ...round2Doc, outcome: "no submission" },
+      { ...round2Doc, checks_passed: 20 },
+      { ...round2Doc, checks_passed: null },
+      { ...round2Doc, checks_total: 0, checks_passed: 0 },
+      { ...round2Doc, score: Number.NaN },
+      { ...round2Doc, score: "1031" },
+      { ...round2Doc, standing: "reserve" },
+      { ...round2Doc, rank: 31, standing: "finalist" },
+    ])
+      expect(parseRound2Result(bad as Record<string, unknown> | undefined)).toBeNull();
+  });
+
+  it("sends a code to a Round 2-only email, then signs it in with its result", async () => {
+    seedRound2({ summary: "SECRET-COACHING-NOTE", circumstance: "SECRET-STAFF-NOTE" });
+    const known = await requestCode(post("/api/certificates/code", { email: EMAIL, botToken: "t" }));
+    const unknown = await requestCode(post("/api/certificates/code", { email: "stranger@example.test", botToken: "t" }));
+    expect(known.status).toBe(202);
+    expect(await known.json()).toEqual(await unknown.json());
+    await flush();
+    expect(mocks.send).toHaveBeenCalledOnce();
+    const [, payload] = mocks.send.mock.calls[0];
+    expect(payload.to).toBe(EMAIL);
+    expect(payload.text).toContain("Hello Round Two Person,");
+    const code = payload.subject.match(/(\d{6})$/)[1];
+
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code }));
+    expect(verified.status).toBe(200);
+    const verifiedText = await verified.text();
+    expect(JSON.parse(verifiedText)).toEqual({
+      ok: true,
+      certificate: null,
+      round2Certificate: null,
+      round2: { ...round2Summary, name: "Round Two Person" },
+    });
+    const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
+    // Served from the warm cache primed by verify.
+    mocks.reads.length = 0;
+    const session = await me(get("/api/certificates/me", cookie));
+    expect(session.status).toBe(200);
+    const sessionText = await session.text();
+    expect(JSON.parse(sessionText)).toEqual(JSON.parse(verifiedText));
+    expect(mocks.reads).toEqual([`get:certificate_recipients/${emailHash}`, `get:round2_certificate_recipients/${emailHash}`]);
+    for (const text of [verifiedText, sessionText]) {
+      expect(text).not.toContain("SECRET");
+      expect(text).not.toContain("summary");
+      expect(text).not.toContain("circumstance");
+    }
+    // No certificate: the preview gets a JSON 404, never a PNG.
+    const preview = await download(get("/api/certificates/download?disposition=inline", cookie));
+    expect(preview.status).toBe(404);
+    expect(preview.headers.get("content-type")).toContain("application/json");
+  });
+
+  it("returns both the certificate and the Round 2 result, without repeating the name", async () => {
+    seedRecipient();
+    seedRound2({ name: "Kushal Kumar Putti" });
+    storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(verified.status).toBe(200);
+    const body = await verified.json();
+    expect(body.certificate.name).toBe("Kushal Kumar Putti");
+    expect(body.round2).toEqual(round2Summary);
+    mocks.reads.length = 0;
+    const session = await me(get("/api/certificates/me", verified.cookies.get(CERTIFICATE_COOKIE)!.value));
+    expect(await session.json()).toEqual(body);
+    expect(mocks.reads).toEqual([`get:round2_certificate_recipients/${emailHash}`]);
+  });
+
+  it("gives an email with neither record the identical 202, no email and no session", async () => {
+    const response = await requestCode(post("/api/certificates/code", { email: EMAIL, botToken: "t" }));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ ok: true, message: expect.any(String) });
+    await flush();
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.store.has(`certificate_codes/${emailHash}`)).toBe(false);
+    // Even a stored code (say, from before a record was removed) opens nothing.
+    storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(verified.status).toBe(401);
+    expect(verified.headers.get("set-cookie")).toBeNull();
+    const { token } = signCertificateSession(emailHash);
+    expect((await me(get("/api/certificates/me", token))).status).toBe(401);
+  });
+
+  it("treats an invalid Round 2 document as absent", async () => {
+    seedRound2({ standing: "reserve" });
+    storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(verified.status).toBe(401);
+    seedRecipient();
+    storeCode("123456");
+    const withCertificate = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    expect(withCertificate.status).toBe(200);
+    expect((await withCertificate.json()).round2).toBeNull();
+  });
+});
+
+describe("Round 2 certificates", () => {
+  function seedRound2Certificate() {
+    const doc = { ...recipientDoc, round: 2, rank: 43, tier: "round2", team: "Test Team", file_id: "ascent-2026-r2-043-abcdef123456", chunk_count: 1 };
+    mocks.store.set(`round2_certificate_recipients/${emailHash}`, doc);
+    mocks.store.set(`certificate_file_chunks/${doc.file_id}_0`, { file_id: doc.file_id, index: 0, data: FILE });
+    return doc;
+  }
+  it("returns both certificates after OTP and serves the selected file with integrity checks", async () => {
+    seedRecipient(); seedRound2(); const doc = seedRound2Certificate(); storeCode("123456");
+    const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
+    const body = await verified.json();
+    expect(body.round2Certificate).toMatchObject({ tier: "round2", rank: 43, issuedOn: "12 December 2026", filename: "Ascent-26-Round-2-Certificate-Kushal-Kumar-Putti.png" });
+    const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
+    expect(await (await me(get("/api/certificates/me", cookie))).json()).toEqual(body);
+    const response = await download(get("/api/certificates/download?cert=round2", cookie));
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(FILE);
+    expect(response.headers.get("content-disposition")).toContain("Round-2");
+    (await import("../src/lib/certificates/data")).clearCertificateFileCache();
+    mocks.store.set(`certificate_file_chunks/${doc.file_id}_0`, { file_id: doc.file_id, index: 0, data: Buffer.from("corrupt") });
+    expect((await download(get("/api/certificates/download?cert=round2", cookie))).status).toBe(500);
+  });
+  it("requires a session and never falls back to another certificate", async () => {
+    seedRecipient();
+    expect((await download(get("/api/certificates/download?cert=round2&disposition=inline"))).status).toBe(401);
+    const cookie = signCertificateSession(emailHash).token;
+    expect((await download(get("/api/certificates/download?cert=round2", cookie))).status).toBe(404);
+    expect((await download(get("/api/certificates/download?cert=unknown", cookie))).status).toBe(400);
+  });
+  it("rejects malformed documents and wrong-tier ranks", async () => {
+    const { parseRound2Recipient } = await import("../src/lib/certificates/data");
+    const doc = seedRound2Certificate();
+    expect(parseRound2Recipient(doc)).not.toBeNull();
+    for (const extra of [{ round: 1 }, { tier: "finalist" }, { team: "" }, { file_id: recipientDoc.file_id }, { file_bytes: 5000000 }, { rank: 98 }]) expect(parseRound2Recipient({ ...doc, ...extra })).toBeNull();
   });
 });

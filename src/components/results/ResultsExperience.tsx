@@ -80,6 +80,11 @@ export default function ResultsExperience({ selectionCount }: { selectionCount: 
     <div className={styles.experience}>
       <div className={styles.intro}>
         <RoundSwitch current="/results" className="mb-7" />
+        <a href="/certificate" className="mb-7 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[#e7d3a4] bg-[#fffefa] px-4 py-2 text-left text-sm font-semibold leading-5 text-[#14283a] shadow-[0_4px_14px_#14283a0a] transition-colors hover:border-[#876324] hover:text-[#785714]">
+          <Trophy size={16} className="shrink-0 text-[#876324]" aria-hidden="true" />
+          <span>Round 2 results are out. Sign in with your registered email</span>
+          <ArrowRight size={15} className="shrink-0" aria-hidden="true" />
+        </a>
         <p className={styles.eyebrow}><span className={styles.liveDot} /> Ascent 2026 · Round 1 results</p>
         <h1>Your effort.<br /><span>Your next chapter.</span></h1>
         <p>Round 1 is complete. Your result, and what comes next, is ready.</p>

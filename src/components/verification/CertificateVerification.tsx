@@ -38,7 +38,7 @@ export default function CertificateVerificationExperience({ code }: CertificateV
           <div className="relative mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
             <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-ascent-gold"><ShieldCheck size={17} aria-hidden="true" /> AMS official record</div>
             <h1 className="mt-5 max-w-3xl font-display text-5xl leading-[0.96] sm:text-6xl">Certificate verification</h1>
-            <p className="mt-5 max-w-2xl text-base leading-7 text-white/70 sm:text-lg">Confirm an Ascent 2026 certificate using the unique code printed on it. Verification records show the official published Round 1 rank and Round 2 qualification status.</p>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-white/70 sm:text-lg">Confirm an Ascent 2026 certificate using the unique code printed on it. Verification records confirm the round, achievement, and details printed on the certificate.</p>
             <div className="max-w-2xl"><LookupForm code={normalizedCode || undefined} /></div>
             <p className="mt-5 text-sm text-white/70">Qualifier? <a href="/certificate" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ascent-gold underline underline-offset-4 hover:text-white">Download your own certificate <ArrowRight size={15} aria-hidden="true" /></a></p>
           </div>
@@ -50,6 +50,19 @@ export default function CertificateVerificationExperience({ code }: CertificateV
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ascent-brand-tint text-ascent-brand"><BadgeCheck size={24} aria-hidden="true" /></div>
               <div><h2 className="font-display text-3xl text-ascent-ink">How to verify</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-ascent-muted">Enter the code exactly as it appears on the certificate. Letters are not case-sensitive, and the hyphen is optional. For privacy and integrity, certificate records are available only through their unique codes.</p></div>
             </div>
+          ) : record?.tier ? (
+            <article className="border border-ascent-border bg-ascent-surface p-6 shadow-sm sm:p-8">
+              <p className="font-mono text-xs font-bold uppercase tracking-widest text-ascent-success">Authentic record found · AMS verified</p>
+              <h2 className="mt-3 font-display text-4xl text-ascent-ink">This certificate is verified.</h2>
+              <p className="mt-6 text-ascent-gold-ink">Ascent ’26 · {record.tier === "finalist" ? "Finalist" : "Round 2"}</p>
+              <h3 className="mt-2 font-display text-3xl text-ascent-ink">Certificate of {record.tier === "finalist" ? "Distinction" : "Achievement"}</h3>
+              <p className="mt-4 text-ascent-ink">{record.tier === "finalist" ? "Selected for the Finals" : "Competed in Round 2"}</p>
+              {record.tier === "finalist" ? <p className="mt-2">Round 2 rank No. {record.rank}</p> : null}
+              <dl className="mt-6 grid gap-4 border-t border-ascent-border pt-5 sm:grid-cols-2">
+                <div><dt className="text-sm text-ascent-muted">Team</dt><dd className="font-semibold">{record.team}</dd></div>
+                <div><dt className="text-sm text-ascent-muted">Verification code</dt><dd className="font-mono">{record.code}</dd></div>
+              </dl>
+            </article>
           ) : record && context ? (
             <article className="overflow-hidden border border-ascent-border-strong bg-ascent-surface shadow-[0_22px_70px_rgba(20,40,58,0.10)]">
               <header className="border-t-4 border-ascent-success bg-ascent-success-tint px-6 py-6 sm:px-8">

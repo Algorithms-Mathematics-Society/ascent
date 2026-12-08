@@ -11,18 +11,18 @@ import { ArrowRight, Award, Mail } from "lucide-react";
 import BotCheck, { type BotCheckStatus } from "@/components/security/BotCheck";
 import { Button, FormField, Input, Notice, Spinner } from "@/components/ui";
 import { PRIVACY_URL } from "@/content/legal";
-import { ROUND_ONE_SELECTION_COUNT } from "@/lib/results";
 import CertificateReady from "./CertificateReady";
+import Round2Result, { SessionFooter } from "./Round2Result";
 import {
   startCertificateImage,
   type CertificateImageJob,
 } from "./certificateImage";
 import {
   errorMessage,
-  isCertificateSummary,
+  portalResults,
   postJson,
   requestCertificate,
-  type CertificateSummary,
+  type PortalResults,
 } from "./certificateRequest";
 import { CERTIFICATE_CODE_ACCEPTED } from "@/lib/certificates/shared";
 
@@ -87,7 +87,7 @@ export default function CertificatePortal({
   expired?: boolean;
 }) {
   const [step, setStep] = useState<Step>(hasSession ? "checking" : "email");
-  const [summary, setSummary] = useState<CertificateSummary | null>(null);
+  const [results, setResults] = useState<PortalResults | null>(null);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [botToken, setBotToken] = useState("");
@@ -96,7 +96,7 @@ export default function CertificatePortal({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(
     expired && !hasSession
-      ? "Your 30-minute session ended. Request a new code to download your certificate again."
+      ? "Your 30-minute session ended. Request a new code to see your results again."
       : "",
   );
   const [announcement, setAnnouncement] = useState("");
@@ -105,6 +105,14 @@ export default function CertificatePortal({
   const [sessionCheckFailed, setSessionCheckFailed] = useState(false);
   const [waitingForBot, setWaitingForBot] = useState(false);
   const [imageJob, setImageJob] = useState<CertificateImageJob | null>(null);
+
+  const [round2Image, setRound2Image] = useState<CertificateImageJob | null>(null);
+  useEffect(() => {
+    if (!results?.round2Certificate) { setRound2Image(null); return; }
+    const job = startCertificateImage({ url: "/api/certificates/download?disposition=inline&cert=round2" });
+    setRound2Image(job);
+    return () => job.dispose();
+  }, [results?.round2Certificate]);
 
   const inFlight = useRef(false);
   const moveFocus = useRef(false);
@@ -147,10 +155,13 @@ export default function CertificatePortal({
       );
       // A newer check (or a Strict Mode remount) took over: leave the screen to it.
       if (imageJobRef.current !== job) return;
-      if (response.ok && isCertificateSummary(data.certificate)) {
-        setSummary(data.certificate);
+      const found = response.ok ? portalResults(data) : null;
+      if (found) {
+        // No certificate on this account: stop the PNG transfer started above.
+        if (!found.certificate) replaceImageJob(null);
+        setResults(found);
         setStep("done");
-        setAnnouncement("Your certificate is ready.");
+        setAnnouncement("Your results are ready.");
         return;
       }
       // 401 simply means no live session: start at the email step without alarming anyone.
@@ -306,17 +317,18 @@ export default function CertificatePortal({
         email: email.trim(),
         code: value,
       });
-      if (!response.ok || !isCertificateSummary(data.certificate)) {
+      const found = response.ok ? portalResults(data) : null;
+      if (!found) {
         throw new Error(
           data.error || "We couldn’t check that code. Please try again.",
         );
       }
       // The session cookie is set now: start the PNG before React even renders the done card.
-      replaceImageJob(startCertificateImage());
-      setSummary(data.certificate);
+      replaceImageJob(found.certificate ? startCertificateImage() : null);
+      setResults(found);
       setNotice("");
       setCode("");
-      setAnnouncement("Code accepted. Your certificate is ready.");
+      setAnnouncement("Code accepted. Your results are ready.");
       goTo("done");
     } catch (caught) {
       setError(
@@ -372,13 +384,13 @@ export default function CertificatePortal({
           data.error || "We couldn’t sign you out. Please try again.",
         );
       replaceImageJob(null);
-      setSummary(null);
+      setResults(null);
       setEmail("");
       setCode("");
       setResendAt(0);
       resetBotCheck();
       setNotice(
-        "You’re signed out. Your certificate stays available: request a new code any time.",
+        "You’re signed out. Your results stay available: request a new code any time.",
       );
       setAnnouncement("You’re signed out.");
       goTo("email");
@@ -409,15 +421,14 @@ export default function CertificatePortal({
         />
         <div className="relative mx-auto max-w-3xl px-4 pb-24 pt-12 sm:px-6 sm:pb-28 sm:pt-16">
           <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-ascent-gold">
-            <Award size={17} aria-hidden="true" /> Ascent ’26 · Round 1
+            <Award size={17} aria-hidden="true" /> Ascent ’26 · Results
           </div>
           <h1 className="mt-5 font-display text-5xl leading-[0.96] sm:text-6xl">
-            Your certificate
+            Your results
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-white/70 sm:text-lg">
-            For the {ROUND_ONE_SELECTION_COUNT} qualifiers selected for Round 2.
-            Enter the email you registered with and we’ll send you a one-time
-            code. No password needed.
+            Round 2 results and Round 1 certificates. Enter the email you
+            registered with and we’ll send you a one-time code.
           </p>
         </div>
       </section>
@@ -459,7 +470,7 @@ export default function CertificatePortal({
           ) : step === "email" ? (
             <div>
               <h2 className="font-display text-3xl text-ascent-ink sm:text-4xl">
-                Get your certificate
+                Sign in to see your results
               </h2>
               <p className="mt-2 text-sm leading-6 text-ascent-muted">
                 We’ll email a 6-digit code to confirm it’s you.
@@ -654,15 +665,37 @@ export default function CertificatePortal({
                 </a>
               </p>
             </div>
-          ) : summary ? (
-            <CertificateReady
-              ref={doneHeading}
-              summary={summary}
-              image={imageJob}
-              busy={busy}
-              onSignOut={() => void signOut()}
-              onAnnounce={setAnnouncement}
-            />
+          ) : results ? (
+            <>
+              {results.round2 ? (
+                <Round2Result ref={doneHeading} summary={results.round2} />
+              ) : null}
+              {results.round2Certificate ? (
+                <div className="mt-10 border-t border-ascent-border pt-8">
+                  <CertificateReady summary={results.round2Certificate} image={round2Image} busy={busy} onSignOut={() => void signOut()} onAnnounce={setAnnouncement} />
+                </div>
+              ) : null}
+              {results.certificate ? (
+                <div
+                  className={
+                    results.round2
+                      ? "mt-10 border-t border-ascent-border pt-8"
+                      : undefined
+                  }
+                >
+                  <CertificateReady
+                    ref={results.round2 ? undefined : doneHeading}
+                    summary={results.certificate}
+                    image={imageJob}
+                    busy={busy}
+                    onSignOut={() => void signOut()}
+                    onAnnounce={setAnnouncement}
+                  />
+                </div>
+              ) : (
+                <SessionFooter busy={busy} onSignOut={() => void signOut()} />
+              )}
+            </>
           ) : null}
         </section>
       </div>

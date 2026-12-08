@@ -12,11 +12,19 @@ import logger, { genReqId } from "../logger";
 import { recentTimestamps, type SlidingWindowSpec } from "../rateLimit";
 import {
   CERTIFICATE_CODES,
+  ROUND2_CERTIFICATE_RECIPIENTS,
+  parseRound2Recipient,
   CERTIFICATE_RECIPIENTS,
   getCertificateRecipient,
   parseRecipient,
   type CertificateRecipient,
 } from "./data";
+import {
+  getRound2Result,
+  parseRound2Result,
+  ROUND2_RESULTS,
+  type Round2Result,
+} from "./round2";
 import {
   CERTIFICATE_CODE_TTL_MS,
   CERTIFICATE_MAX_CODE_ATTEMPTS,
@@ -37,17 +45,17 @@ export function certificateCodeEmail(
     from: config.from,
     to,
     replyTo: config.replyTo,
-    subject: `Your Ascent ’26 certificate code: ${code}`,
+    subject: `Your Ascent ’26 sign-in code: ${code}`,
     text: [
       `Hello ${name},`,
       "",
-      `Your Ascent ’26 Round 1 certificate code is: ${code}`,
+      `Your Ascent ’26 sign-in code is: ${code}`,
       "",
       "It expires in 10 minutes.",
       "",
-      `Enter it at ${config.siteUrl}/certificate to preview and download your certificate.`,
+      `Enter it at ${config.siteUrl}/certificate to see your results.`,
       "",
-      "If you did not request this code, you can ignore this email. Nobody can open your certificate without it.",
+      "If you did not request this code, you can ignore this email. Nobody can open your results without it.",
       "",
       "Regards,\nAlgorithms & Mathematics Society (AMS)",
     ].join("\n"),
@@ -67,8 +75,13 @@ export async function issueCertificateCode(
   try {
     const config = getEmailConfig();
     if (!config) return;
-    const recipient = await getCertificateRecipient(emailHash);
-    if (!recipient) return;
+    // A code goes to anyone with a Round 1 certificate or a Round 2 result.
+    const [recipient, round2] = await Promise.all([
+      getCertificateRecipient(emailHash),
+      getRound2Result(emailHash),
+    ]);
+    const name = recipient?.name ?? round2?.name;
+    if (!name) return;
     const code = generateCertificateCode();
     const now = Date.now();
     await adminDb
@@ -81,7 +94,7 @@ export async function issueCertificateCode(
         created_at: now,
         expiresAt: new Date(now + CERTIFICATE_CODE_TTL_MS),
       });
-    const payload = certificateCodeEmail(config, email, recipient.name, code);
+    const payload = certificateCodeEmail(config, email, name, code);
     // One key for both attempts: Resend deduplicates, so a retry after an
     // ambiguous timeout can never deliver two different codes.
     const idempotencyKey = `ascent-2026/certificate-code/${emailHash}/${randomUUID()}`;
@@ -177,13 +190,18 @@ export async function consumeCertificateCode(
 export type CertificateRedemption =
   | { status: "email_limited" }
   | { status: "invalid" }
-  | { status: "ok"; recipient: CertificateRecipient | null };
+  | {
+      status: "ok";
+      recipient: CertificateRecipient | null;
+      round2: Round2Result | null;
+      round2Certificate: CertificateRecipient | null;
+    };
 
 /**
  * The per-user part of verify in one transaction, with every read in one
  * getAll: enforce the per-email failure cap, check and consume the code,
- * record a failure on any miss, and return the recipient read in the same
- * snapshot. It touches only this email's documents, so users never contend
+ * record a failure on any miss, and return the recipient and the Round 2
+ * result read in the same snapshot. It touches only this email's documents, so users never contend
  * with each other here. The caller reserves the IP slot first, separately.
  */
 export async function redeemCertificateCode(
@@ -195,11 +213,14 @@ export async function redeemCertificateCode(
   const recipientRef = adminDb
     .collection(CERTIFICATE_RECIPIENTS)
     .doc(emailHash);
+  const round2Ref = adminDb.collection(ROUND2_RESULTS).doc(emailHash);
   return adminDb.runTransaction(async (tx) => {
-    const [failuresSnap, codeSnap, recipientSnap] = await tx.getAll(
+    const [failuresSnap, codeSnap, recipientSnap, round2Snap, round2CertificateSnap] = await tx.getAll(
       failuresRef,
       codeRef,
       recipientRef,
+      round2Ref,
+      adminDb.collection(ROUND2_CERTIFICATE_RECIPIENTS).doc(emailHash),
     );
     const now = Date.now();
     const failures = recentTimestamps(
@@ -230,6 +251,9 @@ export async function redeemCertificateCode(
     const recipient = recipientSnap.exists
       ? parseRecipient(recipientSnap.data())
       : null;
-    return { status: "ok", recipient };
+    const round2 = round2Snap.exists
+      ? parseRound2Result(round2Snap.data())
+      : null;
+    return { status: "ok", recipient, round2, round2Certificate: parseRound2Recipient(round2CertificateSnap.data()) };
   });
 }

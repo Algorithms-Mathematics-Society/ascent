@@ -1,3 +1,4 @@
+import { ROUND2_CERTIFICATE_VERIFICATIONS } from "./round2CertificateVerifications";
 import { ROUND_ONE_SELECTION_COUNT } from "@/lib/results";
 
 export type CertificateVerification = Readonly<{
@@ -5,6 +6,8 @@ export type CertificateVerification = Readonly<{
   code: string;
   /** Qualified for Round 2 outside the published top-133 selection. */
   additional?: boolean;
+  tier?: "finalist" | "round2";
+  team?: string;
 }>;
 
 /** Qualifiers added after the published selection, with the code printed on their certificate. */
@@ -38,7 +41,9 @@ export const CERTIFICATE_VERIFICATIONS: readonly CertificateVerification[] = [
   ...ADDITIONAL_QUALIFIERS,
 ];
 
-const BY_CODE = new Map(CERTIFICATE_VERIFICATIONS.map((entry) => [entry.code, entry]));
+export const ALL_CERTIFICATE_VERIFICATIONS: readonly CertificateVerification[] = [...CERTIFICATE_VERIFICATIONS, ...ROUND2_CERTIFICATE_VERIFICATIONS];
+const BY_CODE = new Map(ALL_CERTIFICATE_VERIFICATIONS.map((entry) => [entry.code, entry]));
+if (BY_CODE.size !== ALL_CERTIFICATE_VERIFICATIONS.length) throw new Error("Duplicate certificate verification code.");
 
 export function normalizeVerificationCode(value: string): string {
   const compact = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");

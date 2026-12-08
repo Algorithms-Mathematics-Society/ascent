@@ -27,7 +27,7 @@ const CERTIFICATE_NAME = "Ascent '26 Round 1 Qualifier";
 const ORGANIZATION_NAME = "Algorithms & Mathematics Society";
 
 function linkedInUrl(summary: CertificateSummary) {
-  return `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(CERTIFICATE_NAME)}&organizationName=${encodeURIComponent(ORGANIZATION_NAME)}&issueYear=2026&issueMonth=11&certUrl=${encodeURIComponent(summary.verifyUrl)}&certId=${encodeURIComponent(summary.verificationCode)}`;
+  return `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(summary.tier ? `Ascent ’26 ${summary.tier === "finalist" ? "Finalist" : "Round 2"}` : CERTIFICATE_NAME)}&organizationName=${encodeURIComponent(ORGANIZATION_NAME)}&issueYear=2026&issueMonth=${summary.tier ? 12 : 11}&certUrl=${encodeURIComponent(summary.verifyUrl)}&certId=${encodeURIComponent(summary.verificationCode)}`;
 }
 
 async function copyText(text: string) {
@@ -138,7 +138,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
     return (
       <div>
         <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-ascent-gold-ink">
-          Ascent ’26 · Round 1 qualifier
+          Ascent ’26 · {summary.tier ? (summary.tier === "finalist" ? "Finalist" : "Round 2") : "Round 1 qualifier"}
         </p>
         <h2
           ref={heading}
@@ -149,7 +149,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
         </h2>
         <p className="mt-3 text-base leading-7 text-ascent-muted">
           <strong className="font-semibold text-ascent-ink">
-            {summary.rank > ROUND_ONE_SELECTION_COUNT
+            {summary.tier ? (summary.tier === "finalist" ? `Round 2 rank No. ${summary.rank}.` : "Competed in Round 2.") : summary.rank > ROUND_ONE_SELECTION_COUNT
               ? `Rank ${summary.rank} · Round 2 qualifier.`
               : `Rank ${summary.rank} of ${ROUND_ONE_SELECTION_COUNT} qualifiers.`}
           </strong>{" "}
@@ -190,7 +190,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
               src={fileUrl}
               width={2246}
               height={1588}
-              alt={`Ascent ’26 Round 1 certificate awarded to ${summary.name}, rank ${summary.rank}${summary.rank > ROUND_ONE_SELECTION_COUNT ? "" : ` of ${ROUND_ONE_SELECTION_COUNT}`}, verification code ${summary.verificationCode}.`}
+              alt={`Ascent ’26 ${summary.tier === "finalist" ? "Finalist" : summary.tier === "round2" ? "Round 2" : "Round 1"} certificate awarded to ${summary.name}, verification code ${summary.verificationCode}.`}
               decoding="async"
               onError={() => setImageBroken(true)}
               className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 motion-reduce:transition-none ${loading ? "opacity-0" : "opacity-100"}`}
@@ -204,7 +204,7 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
 
         <div className="mt-6">
           <Button
-            href={fileUrl ?? "/api/certificates/download"}
+            href={fileUrl ?? `/api/certificates/download${summary.tier ? "?cert=round2" : ""}`}
             download={summary.filename}
             size="lg"
             className="w-full sm:w-auto"

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import logger, { genReqId } from "@/lib/logger";
-import { buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
+import { buildCertificateSummary, CertificateIntegrityError, getCachedCertificateRecipient, getRound2CertificateRecipient, loadCertificateFile } from "@/lib/certificates/data";
 import { CERTIFICATE_COOKIE, verifyCertificateSession } from "@/lib/certificates/tokens";
 
 export const runtime = "nodejs";
@@ -27,8 +27,11 @@ export async function GET(request: NextRequest) {
   const reqId = genReqId();
   const actorId = claims.emailHash.slice(0, 16);
   try {
-    const recipient = await getCachedCertificateRecipient(claims.emailHash);
-    if (!recipient) return reply({ error: EXPIRED }, 401);
+    const cert = request.nextUrl.searchParams.get("cert");
+    if (cert && cert !== "round2") return reply({ error: "Unknown certificate." }, 400);
+    const recipient = await (cert === "round2" ? getRound2CertificateRecipient : getCachedCertificateRecipient)(claims.emailHash);
+    // A valid session without a certificate (a Round 2 result only).
+    if (!recipient) return reply({ error: "No certificate is available for this account." }, 404);
     const file = await loadCertificateFile(recipient);
     const { filename } = buildCertificateSummary(recipient);
     const disposition = inline ? "inline" : "attachment";

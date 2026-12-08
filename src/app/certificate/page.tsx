@@ -16,8 +16,8 @@ const garamond = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Your certificate | Ascent",
-  description: "Round 1 qualifiers can download their Ascent ’26 certificate with a one-time email code.",
+  title: "Your results | Ascent",
+  description: "See your Ascent ’26 Round 2 result and download your Round 1 certificate with a one-time email code.",
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
   referrer: "no-referrer",
 };

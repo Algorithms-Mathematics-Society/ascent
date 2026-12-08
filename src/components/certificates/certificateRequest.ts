@@ -1,14 +1,26 @@
 export const CERTIFICATE_REQUEST_TIMEOUT_MS = 20_000;
 
-import type { CertificateSummary } from "@/lib/certificates/shared";
+import {
+  ROUND2_OUTCOMES,
+  type CertificateSummary,
+  type Round2Summary,
+} from "@/lib/certificates/shared";
 
-export type { CertificateSummary };
+export type { CertificateSummary, Round2Summary };
 
 export type CertificateResponse = {
   ok?: boolean;
   error?: string;
   message?: string;
-  certificate?: CertificateSummary;
+  certificate?: CertificateSummary | null;
+  round2?: Round2Summary | null;
+  round2Certificate?: CertificateSummary | null;
+};
+
+export type PortalResults = {
+  certificate: CertificateSummary | null;
+  round2: Round2Summary | null;
+  round2Certificate?: CertificateSummary | null;
 };
 
 const TIMEOUT_MESSAGE = "This is taking longer than expected. Check your connection and try again.";
@@ -20,6 +32,38 @@ export function isCertificateSummary(value: unknown): value is CertificateSummar
   return typeof summary.name === "string" && typeof summary.rank === "number"
     && typeof summary.verificationCode === "string" && typeof summary.verifyUrl === "string"
     && typeof summary.filename === "string" && typeof summary.issuedOn === "string";
+}
+
+const ROUND2_STANDINGS = ["finalist", "reserve", "participant"];
+
+function isCount(value: unknown) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function isRound2Summary(value: unknown): value is Round2Summary {
+  if (!value || typeof value !== "object") return false;
+  const summary = value as Record<string, unknown>;
+  const checks =
+    (summary.checksPassed === null && summary.checksTotal === null) ||
+    (isCount(summary.checksPassed) && isCount(summary.checksTotal));
+  return isCount(summary.rank) && isCount(summary.total)
+    && typeof summary.team === "string" && isCount(summary.part)
+    && (ROUND2_OUTCOMES as readonly unknown[]).includes(summary.outcome)
+    && checks && typeof summary.score === "number" && Number.isFinite(summary.score)
+    && ROUND2_STANDINGS.includes(summary.standing as string)
+    && (summary.name === undefined || typeof summary.name === "string");
+}
+
+/**
+ * Accepts a /verify or /me body that carries a valid certificate, a valid
+ * Round 2 result, or both. Anything malformed counts as absent; null when
+ * neither is left.
+ */
+export function portalResults(data: CertificateResponse): PortalResults | null {
+  const certificate = isCertificateSummary(data.certificate) ? data.certificate : null;
+  const round2 = isRound2Summary(data.round2) ? data.round2 : null;
+  const round2Certificate = isCertificateSummary(data.round2Certificate) && ["finalist", "round2"].includes(data.round2Certificate.tier ?? "") ? data.round2Certificate : null;
+  return certificate || round2 ? { certificate, round2, ...(round2Certificate ? { round2Certificate } : {}) } : null;
 }
 
 /** Keeps the timer running while the body is read too, since either part can stall. */

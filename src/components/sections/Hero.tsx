@@ -4,7 +4,6 @@ import { HERO_STATS } from "@/content/sections";
 import { site } from "@/content/site";
 import { REGISTRATION_CLOSED } from "@/lib/registrationLaunch";
 import Countdown from "./Countdown";
-import { ROUND_ONE_SELECTION_COUNT } from "@/lib/results";
 import { ROUND_ONE_REGISTRANTS } from "@/content/results";
 import DeferredHeroCacheField from "./DeferredHeroCacheField";
 
@@ -42,17 +41,17 @@ export default function Hero() {
               <p className="mt-7 inline-flex items-center gap-2.5 rounded-control border border-ascent-border bg-ascent-surface px-3 py-2 text-sm text-ascent-brand sm:mt-8">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ascent-gold" aria-hidden="true" />
                 <span className="font-semibold tabular-nums">
-                  Round 1 results are out · Top {ROUND_ONE_SELECTION_COUNT} advance
+                  Round 2 results are out · Individual results now live
                 </span>
               </p>
             ) : null}
 
-            {REGISTRATION_CLOSED ? <p className="mt-3 text-sm leading-6 text-ascent-muted">{ROUND_ONE_REGISTRANTS} registrants · {ROUND_ONE_SELECTION_COUNT} selected for Round 2</p> : null}
+            {REGISTRATION_CLOSED ? <p className="mt-3 text-sm leading-6 text-ascent-muted">{ROUND_ONE_REGISTRANTS} registrants · Top 5 teams go through to the finals on 20 December</p> : null}
 
             <div className={`${REGISTRATION_CLOSED ? "mt-4" : "mt-7 sm:mt-8"} flex flex-wrap items-center gap-3`}>
               {REGISTRATION_CLOSED ? (
-                <Button href="/results" size="lg" className="w-full sm:w-64">
-                  Reveal my result
+                <Button href="/results/round-2#your-result" size="lg" className="w-full sm:w-64">
+                  Reveal my Round 2 result
                 </Button>
               ) : (
                 <Button href="/register" size="lg" className="w-full sm:w-64">

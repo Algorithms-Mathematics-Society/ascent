@@ -1,0 +1,85 @@
+rank,name,username,team,part,result,checks,attempts,climbs,own_comments,own_features,feature_list,score
+1,Saurabh Kumar,saurabh-kumar,Lynx,3,accepted,20/20,27,4,0,9,std::span; constexpr; std::optional; noexcept; std::array; std::move; std::lower_bound; std::upper_bound; structured bindings,1031.83
+2,Ghruank Kothare,ghruank-kothare,Lynx,2,accepted,19/19,13,1,7,2,std::move; std::clamp,1046.89
+3,Nidhi Pal,nidhi-pal,Lynx,4,accepted,19/19,20,1,0,2,std::span; emplace_back,1047.03
+4,Prerak Jain,prerak-jain,Lynx,1,accepted,21/21,36,2,0,6,std::span; std::string_view; std::from_chars; std::array; std::byte; structured bindings,1034.51
+5,Vishnupriya,vishnupriya,Virgo,1,accepted,21/21,18,1,1,5,std::string_view; std::from_chars; std::array; std::byte; structured bindings,1046
+6,Harsh Kumar Sah,harsh-kumar-sah,Virgo,4,accepted,19/19,15,2,0,2,std::array; emplace_back,1041.47
+7,Deepit Gupta,deepit-gupta,Virgo,2,accepted,19/19,8,1,0,1,std::move,1029.41
+8,Abhay Upadhyay,abhay-upadhyay,Virgo,3,accepted,20/20,56,2,0,3,std::span; std::lower_bound; std::upper_bound,1024.17
+9,Tanmay Gupta,tanmay-gupta,Draco,1,accepted,21/21,26,4,9,11,std::string_view; constexpr; std::optional; noexcept; [[nodiscard]]; std::from_chars; std::array; emplace_back; std::bit_cast; std::byte; structured bindings,1043.8
+10,Pratyush Kumar Sethy,pratyush-kumar-sethy,Draco,3,accepted,20/20,18,2,0,7,std::span; std::optional; std::array; std::move; std::lower_bound; std::upper_bound; structured bindings,1045.86
+11,Rahul Kumar Sahoo,rahul-kumar-sahoo,Draco,4,accepted,19/19,25,2,0,1,emplace_back,1028.88
+12,Praval Venkata Shiv Sai Jiddu,praval-venkata-shiv-sai-jiddu,Draco,2,accepted,19/19,4,1,0,1,std::move,1021.51
+13,Soham Mukherjee,soham-mukherjee,Perseus,3,accepted,20/20,55,1,13,9,std::span; std::ranges; constexpr; std::optional; noexcept; [[nodiscard]]; std::array; std::move; structured bindings,1054.61
+14,Samyak Jain,samyak-jain,Perseus,1,accepted,21/21,24,3,7,7,std::span; constexpr; noexcept; std::from_chars; std::array; std::byte; structured bindings,1050.94
+15,Karyampudi Meghana Sai,karyampudi-meghana-sai,Perseus,2,accepted,19/19,8,1,0,2,std::move; std::clamp,1046.47
+16,Karyampudi Komal,karyampudi-komal,Perseus,4,accepted,19/19,31,2,0,2,std::array; emplace_back,1038.69
+17,Heet Panchal,heet-panchal,Octans,3,accepted,20/20,29,3,7,6,std::span; std::optional; std::array; std::move; std::lower_bound; std::upper_bound,1054.05
+18,Dhruv Punekar,dhruv-punekar,Octans,4,accepted,19/19,13,2,11,3,std::array; emplace_back; std::move,1048.9
+19,Mayank Arya,mayank-arya,Octans,2,accepted,19/19,50,3,3,2,std::move; std::clamp,1045.51
+20,Akshit Chhabra,akshit-chhabra,Octans,1,accepted,21/21,23,3,0,7,std::span; std::string_view; constexpr; std::from_chars; std::array; std::byte; structured bindings,1033.88
+21,Kaustav Bose Chowdhury,kaustav-bose-chowdhury,Cancer,1,accepted,21/21,8,2,0,7,std::ranges; std::string_view; constexpr; std::optional; std::from_chars; std::array; structured bindings,1043.49
+22,ANKAN DEY,ankan-dey,Cancer,2,accepted,19/19,6,1,0,2,std::move; std::clamp,1042.52
+23,Prayas Dey,prayas-dey,Cancer,3,accepted,20/20,7,1,0,5,std::span; std::ranges; std::optional; std::array; std::move,1039.79
+24,Deeptam Bhar,deeptam-bhar,Cancer,4,accepted,19/19,6,2,0,1,emplace_back,1026.1
+25,Vanshika Garg,vanshika-garg,Ursa Major,1,accepted,21/21,13,2,20,9,std::span; std::string_view; constexpr; std::optional; noexcept; std::from_chars; std::array; std::byte; structured bindings,1053.46
+26,Arham Bhansali,arham-bhansali,Libra,1,accepted,21/21,25,4,4,9,std::span; std::string_view; constexpr; std::from_chars; std::array; emplace_back; if constexpr; std::byte; structured bindings,1051.56
+27,Shubhi Mittal,shubhi-mittal,Libra,4,accepted,19/19,19,2,1,2,std::array; emplace_back,1051
+28,Harsh Jain,harsh-jain,Carina,3,accepted,20/20,5,1,1,7,std::span; std::optional; std::array; emplace_back; std::move; std::lower_bound; std::upper_bound,1046.98
+29,Bhavishy Agrawal,bhavishy-agrawal,Indus,2,accepted,19/19,16,1,0,2,std::move; std::clamp,1043.84
+30,Krishna Sai Shishir Vuppala,krishna-sai-shishir-vuppala,Pavo,3,accepted,20/20,109,3,362,12,std::span; std::string_view; constexpr; std::optional; noexcept; [[nodiscard]]; std::unique_ptr; std::array; std::lower_bound; std::upper_bound; requires; std::byte,1043.7
+31,Gurkirpa Singh,gurkirpa-singh,Ursa Major,3,accepted,20/20,10,1,29,5,std::span; std::ranges; std::array; std::move; structured bindings,1041.62
+32,shivang dixit,shivang-dixit,Phoenix,2,accepted,19/19,31,3,8,3,std::move; std::views; structured bindings,1041.57
+33,Abir Roy,abir-roy,Hercules,2,accepted,19/19,49,7,2,2,emplace_back; std::move,1038.74
+34,Singh Ayushkumar Jairam,singh-ayushkumar-jairam,Columba,2,accepted,19/19,43,7,13,2,std::move; std::clamp,1038.6
+35,Shikhar Mittal,shikhar-mittal,Hercules,1,accepted,21/21,12,4,2,7,std::span; std::string_view; constexpr; std::from_chars; std::array; std::byte; structured bindings,1037.15
+36,Samarth Gupta,samarth-gupta,Ursa Major,4,accepted,19/19,42,3,4,2,std::array; emplace_back,1036.21
+37,Ajayendra Kumar Bansod,ajayendra-kumar-bansod,Aries,3,accepted,20/20,21,3,0,5,std::span; std::array; std::move; std::lower_bound; std::upper_bound,1034.79
+38,Ayush Mishra,ayush-mishra,Knights,2,accepted,19/19,14,2,0,2,std::ranges; std::move,1034.62
+39,ARITRA MAJI,aritra-maji,Libra,3,accepted,20/20,14,1,0,3,std::ranges; std::optional; std::move,1034.17
+40,Sree Devesh,sree-devesh,Cetus,2,accepted,19/19,19,3,2,2,std::move; std::clamp,1033.48
+41,Gururaj Subhas Sajjan,gururaj-subhas-sajjan,Gemini,2,accepted,19/19,20,2,0,2,std::move; std::clamp,1033.31
+42,Shrey Gupta,shrey-gupta,Monoceros,2,accepted,19/19,55,4,28,1,std::move,1032.88
+43,Aditya Kumar,aditya-kumar-2,Knights,3,accepted,20/20,14,2,0,6,std::optional; std::array; std::move; std::lower_bound; std::upper_bound; structured bindings,1032.43
+44,Ranbeer Singh,ranbeer-singh,Cepheus,2,accepted,19/19,9,1,0,1,std::move,1032.04
+45,Sahil Kumar,sahil-kumar,Phoenix,1,accepted,21/21,66,4,7,7,std::string_view; std::optional; std::from_chars; std::array; std::bit_cast; std::byte; structured bindings,1031.71
+46,Prasenjit Ghosh,prasenjit-ghosh,Phoenix,3,accepted,20/20,11,2,0,8,std::span; constexpr; std::optional; noexcept; [[nodiscard]]; std::array; std::move; structured bindings,1028.85
+47,Arnav Laddha,arnav-laddha,Orion,2,accepted,19/19,13,2,0,0,,1028.03
+48,Shreyas Singh Paliwal,shreyas-singh-paliwal,Hercules,4,accepted,19/19,18,2,3,1,emplace_back,1027.64
+49,Aayush Agrawal,aayush-agrawal,Dorado,2,accepted,19/19,7,1,0,1,std::move,1026.77
+50,Sujal Patnaik,sujal-patnaik,Gemini,1,accepted,21/21,9,2,2,4,std::string_view; std::from_chars; std::byte; structured bindings,1025.52
+51,Vansh Kalra,vansh-kalra,Cepheus,3,accepted,20/20,54,6,12,1,std::move,1024.03
+52,Arnab Maiti,arnab-maiti,Orion,3,accepted,20/20,9,1,0,2,constexpr; noexcept,1023.74
+53,Pulkit Singh,pulkit-singh,Dorado,1,accepted,21/21,12,3,0,5,std::span; std::string_view; std::from_chars; std::byte; structured bindings,1023.06
+54,HARSH VERMA,harsh-verma,Corvus,2,accepted,19/19,36,4,0,1,std::move,1020.2
+55,Varun Batra,varun-batra,Aries,1,accepted,21/21,16,2,0,0,,1016.66
+56,Tanmay P Singh,tanmay-p-singh,Ursa Major,2,accepted,19/19,20,2,0,1,std::move,1014.25
+57,Ayush Kumar Tiwari,ayush-kumar-tiwari,Gemini,4,partial,18/19,58,3,24,2,std::array; emplace_back,594
+58,Saatvik Rai,saatvik.r-whchh,Pavo,4,partial,18/19,27,5,5,1,std::span,561.14
+59,Pratham Garg,pratham-garg,Pavo,2,partial,13/19,44,3,19,1,std::move,429.46
+60,Aaditya Joil,aaditya-joil,Indus,4,partial,15/19,77,5,6,3,std::array; emplace_back; std::accumulate,412.28
+61,Awwab Sajid Wadekar,awwab-sajid-wadekar,Gemini,3,partial,16/20,104,4,8,5,std::span; std::ranges; noexcept; std::make_unique; std::views,410.25
+62,Aatish Hari,aatish-hari,Aries,2,partial,13/19,14,3,0,1,std::move,392.69
+63,Aditya Mishra,aditya-mishra,Knights,4,partial,14/19,46,2,0,1,emplace_back,348.09
+64,Pranshu Agrawal,pranshu-agrawal,Columba,4,partial,14/19,52,4,0,0,,346.25
+65,Naman Agarwal,naman-agarwal,Columba,3,partial,14/20,34,4,0,0,,309.53
+66,Vishvanathan K,vishvanathan-k,Hercules,3,partial,13/20,120,4,0,3,std::span; std::ranges; std::make_unique,278.36
+67,Shrey Shah,shrey-shah,Corvus,1,partial,12/21,64,5,0,5,std::string_view; std::from_chars; emplace_back; std::views; structured bindings,277.07
+68,Divyansh Goel,divyansh-goel,Monoceros,3,partial,13/20,90,2,5,1,emplace_back,274.84
+69,Atul Kumar Pandey,atul-kumar-pandey,Indus,3,partial,12/20,20,2,0,4,std::span; std::optional; std::make_unique; structured bindings,260.03
+70,Rudrajeet Pal,rudrajeet-pal,Knights,1,partial,11/21,66,2,17,3,std::string_view; std::from_chars; structured bindings,253.72
+71,Vansh Jain,vansh-jain,Cetus,1,partial,11/21,52,3,0,7,std::span; std::string_view; constexpr; std::from_chars; std::array; std::byte; structured bindings,252.04
+72,Samarth Shashikumar,samarth-shashikumar,Corvus,4,partial,11/19,32,4,1,0,,247.6
+73,Nirbhik Kumawat,nirbhik-kumawat,Corvus,3,partial,12/20,32,2,2,1,std::ranges,246.89
+74,Naitik Agrawal,naitik-agrawal-2,Cepheus,1,partial,11/21,73,5,1,4,std::from_chars; emplace_back; std::move; structured bindings,245.1
+75,Varalika Agarwal,varalika-agarwal,Norma,2,partial,8/19,5,1,2,1,std::move,216.58
+76,Tejas Agarwal,tejas-agarwal,Columba,1,partial,7/21,70,4,23,4,std::span; std::from_chars; std::byte; structured bindings,153.72
+77,Rahul Singh,rahul-singh,Monoceros,4,partial,6/19,42,1,0,0,,99.81
+78,Vismay Godhani,vismay-godhani,Monoceros,1,partial,2/21,35,1,0,0,,30.74
+79,Ayush Bothra,ayush-bothra,Pavo,1,partial,2/21,23,1,0,0,,18.19
+80,Devansh Mhatre,devansh-mhatre,Dorado,3,tried,-,8,0,0,0,,52
+81,Manish Paul,manish-paul,Cetus,3,tried,-,2,0,0,0,,43
+82,Aiyaan Mahajan,aiyaan-mahajan,Indus,1,none,-,0,0,0,0,,30
+83,Garvit singhal,garvit-singhal,Cetus,4,none,-,0,0,0,0,,20
+84,Amritesh Jagannathan,amritesh-jagannathan,Team 33,3,none,-,0,0,0,0,,20

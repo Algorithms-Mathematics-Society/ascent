@@ -39,7 +39,7 @@ function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
 }
 
 /** Imported only on download. Drawing happens on the participant's device. */
-export async function createRoundTwoShareCard({ result, totalParticipants }: RoundTwoIndividualResponse, fonts: ShareCardFonts): Promise<Blob> {
+export async function createRoundTwoShareCard({ result }: RoundTwoIndividualResponse, fonts: ShareCardFonts): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = W * 2; canvas.height = H * 2;
   const ctx = canvas.getContext("2d");
@@ -86,7 +86,7 @@ export async function createRoundTwoShareCard({ result, totalParticipants }: Rou
   ctx.strokeStyle = "rgba(255,255,255,0.14)"; ctx.beginPath(); ctx.moveTo(62, 146); ctx.lineTo(W - 62, 146); ctx.stroke();
 
   // Story, left.
-  const finalist = Boolean(team?.qualified);
+  const finalist = result.finalist;
   text(finalist ? "THROUGH TO THE FINALS" : "ROUND 2 · INDIVIDUAL RESULT", 64, 210, `600 15px ${fonts.mono}`, GOLD, "left", 3);
   const lines = finalist ? ["Into the", "finals."] : ["The ascent,", "measured."];
   text(lines[0], 60, 292, `600 76px ${fonts.display}`, WHITE);
@@ -110,7 +110,7 @@ export async function createRoundTwoShareCard({ result, totalParticipants }: Rou
     text(`TEAM RANK · ${ORDINAL[team.rank]} OF THE ROUND`, tx, y + 28, `600 11px ${fonts.mono}`, GOLD, "left", 2);
     text(`#${team.rank}  ${team.team}`, tx, y + 58, `600 28px ${fonts.display}`, WHITE);
   } else {
-    text(`One of ${totalParticipants} semifinalists in Round 2.`, 64, 482, `400 21px ${fonts.sans}`, MUTED);
+    text(finalist ? "See you at the finals on 20 December." : "Ascent 2026 · Round 2 semifinal.", 64, 482, `400 21px ${fonts.sans}`, MUTED);
   }
 
   // Rank, right.
@@ -123,7 +123,7 @@ export async function createRoundTwoShareCard({ result, totalParticipants }: Rou
   const rankWidth = ctx.measureText(rank).width;
   text("#", cx - rankWidth / 2 - 6, 408, `600 52px ${fonts.display}`, GOLD, "right");
   text(rank, cx, 418, `600 132px ${fonts.display}`, WHITE, "center");
-  text(`OF ${totalParticipants} SEMIFINALISTS`, cx, 466, `600 13px ${fonts.mono}`, MUTED, "center", 2.6);
+  text(finalist ? "THROUGH TO THE FINALS" : "ROUND 2 STANDINGS", cx, 466, `600 13px ${fonts.mono}`, finalist ? GOLD : MUTED, "center", 2.6);
 
   // Footer.
   ctx.strokeStyle = "rgba(255,255,255,0.14)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(62, 552); ctx.lineTo(W - 62, 552); ctx.stroke();

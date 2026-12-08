@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { normalizeResultUsername } from "./results";
 import { parseCsv } from "./resultsStandings";
-import { teamStandingFor, type RoundTwoIndividualResponse, type RoundTwoIndividualResult } from "./roundTwoIndividual";
+import { ROUND_TWO_FINALIST_RANKS, teamStandingFor, type RoundTwoIndividualResponse, type RoundTwoIndividualResult } from "./roundTwoIndividual";
 
 const HEADERS = ["rank", "name", "username", "team"];
 
@@ -20,7 +20,7 @@ export function parseRoundTwoIndividual(source: string): Map<string, RoundTwoInd
     if (!/^\d+$/.test(rankText) || Number(rankText) !== index + 1) throw new Error("Round 2 ranks are out of order.");
     if (!team.trim()) throw new Error("Invalid Round 2 team.");
     // Names, and every detail beyond rank, stay out of the response.
-    results.set(username, { username: usernameText.trim(), rank: Number(rankText), teamStanding: teamStandingFor(team.trim()) });
+    results.set(username, { username: usernameText.trim(), rank: Number(rankText), finalist: Number(rankText) <= ROUND_TWO_FINALIST_RANKS, teamStanding: teamStandingFor(team.trim()) });
   }
   return results;
 }
@@ -39,5 +39,5 @@ export async function findRoundTwoIndividual(username: string): Promise<RoundTwo
   if (!normalized) return null;
   const entries = await getRoundTwoIndividual();
   const result = entries.get(normalized);
-  return result ? { result, totalParticipants: entries.size } : null;
+  return result ? { result } : null;
 }

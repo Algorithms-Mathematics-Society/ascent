@@ -26,6 +26,8 @@ const nextConfig = {
     outputFileTracingIncludes: {
       "/api/results": ["./leaderboard/standings-ams-ascent-round-1.csv"],
       "/results": ["./leaderboard/standings-ams-ascent-round-1.csv"],
+      "/api/results/round-2": ["./leaderboard/standings-ams-ascent-round-2-individual.csv"],
+      "/results/round-2": ["./leaderboard/standings-ams-ascent-round-2-individual.csv"],
     },
   },
 };

@@ -29,24 +29,24 @@ export default function AnnouncementBar() {
               <span aria-hidden="true" className="mx-2 text-white/40">
                 ·
               </span>
-              Round 1 certificates are out.
-              <span className="hidden sm:inline"> Qualifiers can collect theirs now.</span>
+              Round 2 results are out.
+              <span className="hidden sm:inline"> Individual results are live.</span>
             </span>
           </p>
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <Link
-              href="/certificate"
+              href="/results/round-2#your-result"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-white px-3.5 text-sm font-semibold text-ascent-brand transition-colors hover:bg-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ascent-brand"
             >
-              <span className="sm:hidden">Get certificate</span>
-              <span className="hidden sm:inline">Collect your certificate</span>
+              <span className="sm:hidden">My result</span>
+              <span className="hidden sm:inline">Reveal my result</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
             <Link
-              href="/syllabus"
+              href="/results/round-2#round-two-standings"
               className="inline-flex min-h-9 items-center rounded-control border border-white/40 px-3.5 text-sm font-semibold text-white transition-colors hover:border-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ascent-brand"
             >
-              Round 2 updates
+              Team standings
             </Link>
           </div>
         </div>

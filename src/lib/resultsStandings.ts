@@ -1,7 +1,7 @@
 import { isRoundOneSelected, normalizeResultUsername, parseProblemResult, PROBLEM_IDS, ROUND_ONE_SELECTION_COUNT, type RoundOneResult } from "./results";
 
 /** Handles quoted commas, escaped quotes, CRLF and quoted line breaks. */
-function parseCsv(source: string): string[][] {
+export function parseCsv(source: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], field = "", quoted = false, closedQuote = false;
   const csv = source.replace(/^\uFEFF/, "");

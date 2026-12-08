@@ -6,7 +6,7 @@ import type { CertificateSummary } from "@/components/certificates/certificateRe
 
 const summary: CertificateSummary = {
   name: "Test Participant", rank: 43, tier: "round2", verificationCode: "ABCD-EFGH",
-  verifyUrl: "https://ascent.amshq.in/v/ABCD-EFGH", filename: "round2.png", issuedOn: "12 December 2026",
+  verifyUrl: "https://ascent.amshq.in/v/ABCD-EFGH", filename: "round2.png", issuedOn: "9 December 2026",
 };
 const renderCard = (value: CertificateSummary) => renderToStaticMarkup(
   <CertificateReady summary={value} image={null} onAnnounce={() => {}} />,
@@ -20,7 +20,7 @@ describe("Round 2 certificate cards", () => {
     expect(markup).toContain('/api/certificates/download?cert=round2');
     expect(markup).toContain(summary.verifyUrl);
     expect(markup).toContain("issueMonth=12");
-    expect(markup).toContain("12 December 2026");
+    expect(markup).toContain("9 December 2026");
     expect(markup).not.toContain("Sign out");
   });
 

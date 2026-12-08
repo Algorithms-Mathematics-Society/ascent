@@ -157,7 +157,7 @@ export function buildCertificateSummary(
     verificationCode: recipient.verificationCode,
     verifyUrl: `${SITE_ORIGIN}/v/${recipient.verificationCode}`,
     filename: recipient.tier ? `Ascent-26-${recipient.tier === "finalist" ? "Finalist" : "Round-2"}-Certificate-${certificateNameSlug(recipient.name)}.png` : certificateFilename(recipient.name),
-    issuedOn: recipient.tier ? "12 December 2026" : CERTIFICATE_ISSUED_ON,
+    issuedOn: recipient.tier ? "9 December 2026" : CERTIFICATE_ISSUED_ON,
     ...(recipient.tier ? { tier: recipient.tier, team: recipient.team } : {}),
   };
 }

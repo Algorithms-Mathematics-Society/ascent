@@ -10,11 +10,12 @@ The default app URL is `http://127.0.0.1:3100`; override with `RESULTS_BASE_URL`
 | `results.cjs` | Round 1 lookup, selection boundary, downloads, print, sharing, errors, responsive layouts |
 | `resultsResilience.cjs` | Wrong-user responses, optional chunk failures, recovery |
 | `round2Results.cjs` | Round 2 lookup, finalist boundary, downloads, focus, mobile, public certificate verification |
+| `certificateDownload.cjs` | Isolated hydrated pending-download reuse, repeated clicks, failure fallback and cancellation |
 | `certificates.cjs` | OTP redemption, both certificate rounds, result-only and certificate-only users, session restore, byte-checked downloads, mobile, failed previews, sign-out and blob cleanup, OTP replay |
 | `adminDecisionCorrection.cjs` | Isolated decision-correction component with mocked requests |
 | `adminDecisionFeedback.cjs` | Isolated admin feedback and bulk-control components with mocked requests |
 
-Run each script with `node test/browser/<script>.cjs`. The two admin harnesses
+Run each script with `node test/browser/<script>.cjs`. The two admin harnesses and `certificateDownload.cjs`
 start their own local server; the others require `next start`.
 
 ## Certificate browser setup

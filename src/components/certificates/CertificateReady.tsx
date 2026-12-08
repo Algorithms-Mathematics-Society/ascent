@@ -1,6 +1,7 @@
 "use client";
 import {
   forwardRef,
+  type MouseEvent,
   useEffect,
   useRef,
   useState,
@@ -69,8 +70,8 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
     heading,
   ) {
     // One transfer serves both the preview and the download: the portal
-    // fetches the PNG once into a blob URL. The button keeps the server URL
-    // as a fallback until (or unless) the blob is ready.
+    // fetches the PNG once into a blob URL. Early download clicks wait for
+    // that transfer; the server URL remains a fallback if the transfer fails.
     const state = useSyncExternalStore(
       image ? image.subscribe : noSubscribe,
       image ? image.getState : () => NO_IMAGE,
@@ -80,10 +81,30 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
     const [shownUrl, setShownUrl] = useState<string | null>(null);
     const [imageBroken, setImageBroken] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [pendingDownload, setPendingDownload] = useState<CertificateImageJob | null>(null);
+    const fallbackUrl = `/api/certificates/download${summary.tier ? "?cert=round2" : ""}`;
     const copyTimer = useRef<number>();
     const imageElement = useRef<HTMLImageElement>(null);
 
     useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+    // No detached promise owns the click: unmounting/signing out cancels it,
+    // and replacing the image job must never download a different certificate.
+    useEffect(() => {
+      if (!pendingDownload) return;
+      if (pendingDownload !== image) { setPendingDownload(null); return; }
+      if (state.status === "loading") return;
+      setPendingDownload(null);
+      const link = document.createElement("a");
+      link.href = state.status === "ready" ? state.url : fallbackUrl;
+      link.download = summary.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      onAnnounce(state.status === "ready"
+        ? "Your certificate download is starting."
+        : "The preview could not load. Trying the certificate download directly.");
+    }, [pendingDownload, image, state, fallbackUrl, summary.filename, onAnnounce]);
 
     // Decode the 2246 × 1588 bitmap off the main thread before fading it in,
     // so the reveal never stalls a frame. Browsers without decode() (or that
@@ -202,12 +223,22 @@ const CertificateReady = forwardRef<HTMLHeadingElement, CertificateReadyProps>(
 
         <div className="mt-6">
           <Button
-            href={fileUrl ?? `/api/certificates/download${summary.tier ? "?cert=round2" : ""}`}
+            href={fileUrl ?? fallbackUrl}
+            aria-disabled={pendingDownload ? true : undefined}
+            aria-busy={Boolean(pendingDownload)}
+            onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+              if (pendingDownload) { event.preventDefault(); return; }
+              if (image && state.status === "loading") {
+                event.preventDefault();
+                setPendingDownload(image);
+                onAnnounce("Preparing your certificate download. It will start automatically.");
+              }
+            }}
             download={summary.filename}
             size="lg"
             className="w-full sm:w-auto"
           >
-            <Download size={18} aria-hidden="true" /> Download certificate (PNG)
+            <Download size={18} aria-hidden="true" /> {pendingDownload ? "Preparing certificate…" : "Download certificate (PNG)"}
           </Button>
         </div>
 

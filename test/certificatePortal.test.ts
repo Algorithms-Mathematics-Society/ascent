@@ -1134,7 +1134,7 @@ describe("Round 2 certificates", () => {
     seedRecipient(); seedRound2(); const doc = seedRound2Certificate(); storeCode("123456");
     const verified = await verifyCode(post("/api/certificates/verify", { email: EMAIL, code: "123456" }));
     const body = await verified.json();
-    expect(body.round2Certificate).toMatchObject({ tier: "round2", rank: 43, issuedOn: "12 December 2026", filename: "Ascent-26-Round-2-Certificate-Kushal-Kumar-Putti.png" });
+    expect(body.round2Certificate).toMatchObject({ tier: "round2", rank: 43, issuedOn: "9 December 2026", filename: "Ascent-26-Round-2-Certificate-Kushal-Kumar-Putti.png" });
     const cookie = verified.cookies.get(CERTIFICATE_COOKIE)!.value;
     expect(await (await me(get("/api/certificates/me", cookie))).json()).toEqual(body);
     const response = await download(get("/api/certificates/download?cert=round2", cookie));

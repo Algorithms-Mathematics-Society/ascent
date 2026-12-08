@@ -15,7 +15,7 @@ export default function AnnouncementBar() {
         aria-label="Announcements"
         className="border-b border-white/10 bg-ascent-brand text-ascent-on-brand"
       >
-        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:flex-row sm:py-3 sm:items-center sm:justify-between sm:gap-6 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:py-3 sm:items-center sm:justify-between sm:gap-6 sm:px-6 lg:px-8">
           <p className="flex items-start gap-2.5 text-sm leading-6 sm:items-center">
             <Award
               size={17}
@@ -30,10 +30,10 @@ export default function AnnouncementBar() {
                 ·
               </span>
               Round 2 results are out.
-              <span className="hidden sm:inline"> Individual results are live.</span>
+              <span className="hidden sm:inline"> Sign in to view your available certificates.</span>
             </span>
           </p>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-2.5">
             <Link
               href="/results/round-2#your-result"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-white px-3.5 text-sm font-semibold text-ascent-brand transition-colors hover:bg-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ascent-brand"
@@ -47,6 +47,12 @@ export default function AnnouncementBar() {
               className="inline-flex min-h-9 items-center rounded-control border border-white/40 px-3.5 text-sm font-semibold text-white transition-colors hover:border-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ascent-brand"
             >
               Team standings
+            </Link>
+            <Link
+              href="/certificate"
+              className="inline-flex min-h-9 items-center rounded-control border border-white/40 px-3.5 text-sm font-semibold text-white transition-colors hover:border-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ascent-brand"
+            >
+              Certificates
             </Link>
           </div>
         </div>

@@ -66,7 +66,7 @@ export const COMPETITION_ROUNDS: CompetitionRound[] = [
   },
 ];
 
-// Master fact sheet, compiled 11 September 2026: selected calendar Version A.
+// Round 1 was rescheduled from 24 October to 1 November 2026.
 // Earlier stages are complete; finals are confirmed for 20 December 2026.
 /**
  * ISO forms of the dates rendered in TIMELINE below, for structured data.
@@ -75,8 +75,8 @@ export const COMPETITION_ROUNDS: CompetitionRound[] = [
 export const SCHEDULE_ISO = {
   registrationOpens: "2026-09-24T06:00:00+05:30",
   registrationCloses: "2026-10-20T23:59:59+05:30",
-  roundOne: "2026-10-24T14:00:00+05:30",
-  roundOneEnds: "2026-10-24T16:00:00+05:30",
+  roundOne: "2026-11-01T14:00:00+05:30",
+  roundOneEnds: "2026-11-01T16:00:00+05:30",
   roundTwoTest: "2026-12-01T00:00:00+05:30",
   roundTwo: "2026-12-06T00:00:00+05:30",
   roundThree: "2026-12-20T10:00:00+05:30",
@@ -91,7 +91,7 @@ export const TIMELINE: TimelinePhase[] = [
   },
   {
     phase: "Round 1: Proficiency",
-    timing: "24 October 2026 · 2:00 pm IST · Complete",
+    timing: "1 November 2026 · 2:00 pm IST · Complete",
     body: "Two hours, online on AMS Access with remote proctoring. C++ proficiency, puzzles, and live debugging.",
   },
   {

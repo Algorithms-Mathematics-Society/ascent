@@ -29,3 +29,6 @@ next-env.d.ts
 # worktrees
 /.worktrees/
 .vercel
+
+# Private participant data (names, emails, certificates); never commit.
+finals-email/

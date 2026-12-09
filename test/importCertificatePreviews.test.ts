@@ -31,11 +31,11 @@ describe("private certificate preview import", () => {
     expect(parseArgs(["--organizer-email", "OWNER@example.test", "--organizer-name", " Owner "])).toMatchObject({ organizerEmail: "owner@example.test", organizerName: "Owner" });
     for (const args of [["--organizer-email", "invalid", "--organizer-name", "Owner"], ["--organizer-email", "owner@example.test"], ["--organizer-name", "Owner"], ["--cards-dir"], ["--tier", "finalist"]]) expect(() => parseArgs(args)).toThrow();
   });
-  it("plans 90 certificates and 30 provenance-bound cards under distinct content IDs", () => {
+  it("plans every certificate and 30 provenance-bound cards under distinct content IDs", () => {
     const plan = previewPlan(fixture());
-    expect(plan).toHaveLength(120);
-    expect(new Set(plan.map(row => row.doc.file_id)).size).toBe(120);
-    expect(plan.filter(row => row.doc.asset_type === "certificate")).toHaveLength(90);
+    expect(plan).toHaveLength(records.length + 30);
+    expect(new Set(plan.map(row => row.doc.file_id)).size).toBe(records.length + 30);
+    expect(plan.filter(row => row.doc.asset_type === "certificate")).toHaveLength(records.length);
     expect(plan.filter(row => row.doc.asset_type === "finalist_card")).toHaveLength(30);
     expect(plan.every(row => row.doc.preview_active)).toBe(true);
     expect(plan.every(row => !("email" in row.doc) && !("hash" in row.doc))).toBe(true);

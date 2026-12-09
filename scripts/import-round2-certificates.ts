@@ -1,4 +1,4 @@
-/** Private inputs stay in finals-email/. Defaults to the 60 non-finalist certificates. */
+/** Private inputs stay in finals-email/. Defaults to every Round 2 certificate (--tier all). */
 import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ import { ROUND2_CERTIFICATE_VERIFICATIONS } from "../src/content/round2Certifica
 type Tier = "finalist" | "round2";
 type Options = { dir: string; manifest: string; emails: string; ranking: string; tier: Tier | "all"; commit: boolean; verify: boolean; project?: string };
 export function parseArgs(args: readonly string[]): Options {
-  const options: Options = { dir: "finals-email/round2-certs/png", manifest: "finals-email/round2-certs/manifest.csv", emails: "finals-email/round2-emails.json", ranking: "finals-email/round2-ranking.csv", tier: "round2", commit: false, verify: false };
+  const options: Options = { dir: "finals-email/round2-certs/png", manifest: "finals-email/round2-certs/manifest.csv", emails: "finals-email/round2-emails-final.json", ranking: "finals-email/round2-final-ranking.csv", tier: "all", commit: false, verify: false };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--commit") options.commit = true;
@@ -55,7 +55,7 @@ export function buildPlan(manifest: string, emailsSource: string, tier: Options[
     seenEmails.add(hash);
     return { rank, tier: record.tier, name: row.name, team: row.team, code: row.verify_code, hash, path: join(dir, `${String(rank).padStart(3, "0")} · ${row.name}.png`) };
   });
-  if (entries.length !== ROUND2_CERTIFICATE_VERIFICATIONS.length) throw new Error("Manifest must contain all 90 certificates.");
+  if (entries.length !== ROUND2_CERTIFICATE_VERIFICATIONS.length) throw new Error(`Manifest must contain all ${ROUND2_CERTIFICATE_VERIFICATIONS.length} certificates.`);
   return entries.filter(entry => tier === "all" || entry.tier === tier);
 }
 
@@ -90,7 +90,9 @@ async function main() {
   const existing = await recipients.get();
   for (const entry of plan) {
     const prior = existing.docs.find(doc => doc.id === entry.hash);
-    if (prior && (prior.get("rank") !== entry.rank || prior.get("round") !== 2 || prior.get("edition") !== "ascent-2026")) throw new Error(`Recipient conflict at rank ${entry.rank}.`);
+    // Ranks may move between rankings; a person's verification code never does.
+    // A different code under the same email would mean the email maps to someone else.
+    if (prior && (prior.get("verification_code") !== entry.doc.verification_code || prior.get("round") !== 2 || prior.get("edition") !== "ascent-2026")) throw new Error(`Recipient conflict at rank ${entry.rank}.`);
   }
   if (options.commit) {
     for (const entry of plan) {

@@ -3,25 +3,25 @@ export type Round2Verification = { rank: number; code: string; tier: "finalist" 
 export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   {
     "rank": 1,
-    "code": "S7AU-VUS8",
+    "code": "BFTC-72Y4",
     "tier": "finalist",
     "team": "LYNX"
   },
   {
     "rank": 2,
-    "code": "JMGD-G5CN",
+    "code": "S7AU-VUS8",
     "tier": "finalist",
     "team": "LYNX"
   },
   {
     "rank": 3,
-    "code": "HPA9-RWWM",
+    "code": "JMGD-G5CN",
     "tier": "finalist",
     "team": "LYNX"
   },
   {
     "rank": 4,
-    "code": "BFTC-72Y4",
+    "code": "HPA9-RWWM",
     "tier": "finalist",
     "team": "LYNX"
   },
@@ -51,13 +51,13 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 9,
-    "code": "E99S-PJUB",
+    "code": "RJMV-77SX",
     "tier": "finalist",
     "team": "DRACO"
   },
   {
     "rank": 10,
-    "code": "RJMV-77SX",
+    "code": "E99S-PJUB",
     "tier": "finalist",
     "team": "DRACO"
   },
@@ -81,13 +81,13 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 14,
-    "code": "XV6D-3M5K",
+    "code": "2U93-V33R",
     "tier": "finalist",
     "team": "PERSEUS"
   },
   {
     "rank": 15,
-    "code": "2U93-V33R",
+    "code": "XV6D-3M5K",
     "tier": "finalist",
     "team": "PERSEUS"
   },
@@ -123,19 +123,19 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 21,
-    "code": "DRD5-R9GD",
+    "code": "DT87-5BKH",
     "tier": "finalist",
     "team": "CANCER"
   },
   {
     "rank": 22,
-    "code": "M87G-E6H9",
+    "code": "DRD5-R9GD",
     "tier": "finalist",
     "team": "CANCER"
   },
   {
     "rank": 23,
-    "code": "DT87-5BKH",
+    "code": "M87G-E6H9",
     "tier": "finalist",
     "team": "CANCER"
   },
@@ -153,39 +153,39 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 26,
-    "code": "9382-V2YX",
-    "tier": "finalist",
-    "team": "LIBRA"
-  },
-  {
-    "rank": 27,
     "code": "M78Z-MSFY",
     "tier": "finalist",
     "team": "LIBRA"
   },
   {
-    "rank": 28,
-    "code": "DVF9-6T9B",
+    "rank": 27,
+    "code": "9382-V2YX",
     "tier": "finalist",
-    "team": "URSA MAJOR"
+    "team": "LIBRA"
   },
   {
-    "rank": 29,
+    "rank": 28,
     "code": "QEYZ-BGPF",
     "tier": "finalist",
     "team": "CARINA"
   },
   {
-    "rank": 30,
+    "rank": 29,
     "code": "QEH4-USWT",
     "tier": "finalist",
     "team": "INDUS"
   },
   {
-    "rank": 31,
+    "rank": 30,
     "code": "YV2E-M3F3",
-    "tier": "round2",
+    "tier": "finalist",
     "team": "PAVO"
+  },
+  {
+    "rank": 31,
+    "code": "DVF9-6T9B",
+    "tier": "round2",
+    "team": "URSA MAJOR"
   },
   {
     "rank": 32,
@@ -195,45 +195,45 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 33,
-    "code": "GQ8G-C529",
-    "tier": "round2",
-    "team": "KNIGHTS"
-  },
-  {
-    "rank": 34,
-    "code": "WD9F-FA6G",
-    "tier": "round2",
-    "team": "HERCULES"
-  },
-  {
-    "rank": 35,
     "code": "BT44-ETE5",
     "tier": "round2",
     "team": "HERCULES"
   },
   {
-    "rank": 36,
+    "rank": 34,
     "code": "DM9R-YCB2",
     "tier": "round2",
     "team": "COLUMBA"
   },
   {
-    "rank": 37,
-    "code": "EZRR-SJ5N",
+    "rank": 35,
+    "code": "WD9F-FA6G",
     "tier": "round2",
-    "team": "LIBRA"
+    "team": "HERCULES"
   },
   {
-    "rank": 38,
+    "rank": 36,
     "code": "2APV-4HS4",
     "tier": "round2",
     "team": "URSA MAJOR"
   },
   {
-    "rank": 39,
-    "code": "YQ3V-DRVC",
+    "rank": 37,
+    "code": "THKN-SA2B",
+    "tier": "round2",
+    "team": "ARIES"
+  },
+  {
+    "rank": 38,
+    "code": "GQ8G-C529",
     "tier": "round2",
     "team": "KNIGHTS"
+  },
+  {
+    "rank": 39,
+    "code": "EZRR-SJ5N",
+    "tier": "round2",
+    "team": "LIBRA"
   },
   {
     "rank": 40,
@@ -243,33 +243,33 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 41,
-    "code": "3JA2-SZZG",
-    "tier": "round2",
-    "team": "CEPHEUS"
-  },
-  {
-    "rank": 42,
     "code": "76FP-NE45",
     "tier": "round2",
     "team": "GEMINI"
   },
   {
-    "rank": 43,
+    "rank": 42,
     "code": "KK3R-CKFW",
     "tier": "round2",
     "team": "MONOCEROS"
   },
   {
-    "rank": 44,
-    "code": "THKN-SA2B",
+    "rank": 43,
+    "code": "YQ3V-DRVC",
     "tier": "round2",
-    "team": "ARIES"
+    "team": "KNIGHTS"
+  },
+  {
+    "rank": 44,
+    "code": "3JA2-SZZG",
+    "tier": "round2",
+    "team": "CEPHEUS"
   },
   {
     "rank": 45,
-    "code": "CX79-8YJ4",
+    "code": "XWGJ-5NNP",
     "tier": "round2",
-    "team": "ORION"
+    "team": "PHOENIX"
   },
   {
     "rank": 46,
@@ -279,9 +279,9 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 47,
-    "code": "9P8S-ECVU",
+    "code": "CX79-8YJ4",
     "tier": "round2",
-    "team": "DORADO"
+    "team": "ORION"
   },
   {
     "rank": 48,
@@ -291,9 +291,9 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 49,
-    "code": "XWGJ-5NNP",
+    "code": "9P8S-ECVU",
     "tier": "round2",
-    "team": "PHOENIX"
+    "team": "DORADO"
   },
   {
     "rank": 50,
@@ -303,27 +303,27 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 51,
-    "code": "K3S6-VSB3",
-    "tier": "round2",
-    "team": "DORADO"
-  },
-  {
-    "rank": 52,
     "code": "JVYX-HRY4",
     "tier": "round2",
     "team": "CEPHEUS"
   },
   {
-    "rank": 53,
-    "code": "NVQT-8M4U",
-    "tier": "round2",
-    "team": "CORVUS"
-  },
-  {
-    "rank": 54,
+    "rank": 52,
     "code": "SBPC-3CMN",
     "tier": "round2",
     "team": "ORION"
+  },
+  {
+    "rank": 53,
+    "code": "K3S6-VSB3",
+    "tier": "round2",
+    "team": "DORADO"
+  },
+  {
+    "rank": 54,
+    "code": "NVQT-8M4U",
+    "tier": "round2",
+    "team": "CORVUS"
   },
   {
     "rank": 55,
@@ -339,57 +339,57 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 57,
-    "code": "6RHF-932E",
-    "tier": "round2",
-    "team": "PAVO"
-  },
-  {
-    "rank": 58,
     "code": "TSFA-62V3",
     "tier": "round2",
     "team": "GEMINI"
   },
   {
+    "rank": 58,
+    "code": "6RHF-932E",
+    "tier": "round2",
+    "team": "PAVO"
+  },
+  {
     "rank": 59,
-    "code": "UC2V-U33W",
-    "tier": "round2",
-    "team": "INDUS"
-  },
-  {
-    "rank": 60,
-    "code": "H7AR-GWQ5",
-    "tier": "round2",
-    "team": "GEMINI"
-  },
-  {
-    "rank": 61,
-    "code": "345C-7PPE",
-    "tier": "round2",
-    "team": "COLUMBA"
-  },
-  {
-    "rank": 62,
-    "code": "B57S-XRBC",
-    "tier": "round2",
-    "team": "KNIGHTS"
-  },
-  {
-    "rank": 63,
-    "code": "XRCW-QVC3",
-    "tier": "round2",
-    "team": "COLUMBA"
-  },
-  {
-    "rank": 64,
     "code": "UKB9-VWAB",
     "tier": "round2",
     "team": "PAVO"
   },
   {
-    "rank": 65,
+    "rank": 60,
+    "code": "UC2V-U33W",
+    "tier": "round2",
+    "team": "INDUS"
+  },
+  {
+    "rank": 61,
+    "code": "H7AR-GWQ5",
+    "tier": "round2",
+    "team": "GEMINI"
+  },
+  {
+    "rank": 62,
     "code": "PKKY-54QA",
     "tier": "round2",
     "team": "ARIES"
+  },
+  {
+    "rank": 63,
+    "code": "B57S-XRBC",
+    "tier": "round2",
+    "team": "KNIGHTS"
+  },
+  {
+    "rank": 64,
+    "code": "345C-7PPE",
+    "tier": "round2",
+    "team": "COLUMBA"
+  },
+  {
+    "rank": 65,
+    "code": "XRCW-QVC3",
+    "tier": "round2",
+    "team": "COLUMBA"
   },
   {
     "rank": 66,
@@ -399,51 +399,51 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 67,
-    "code": "DG8S-GEWR",
-    "tier": "round2",
-    "team": "MONOCEROS"
-  },
-  {
-    "rank": 68,
-    "code": "SYU9-5VQW",
-    "tier": "round2",
-    "team": "CORVUS"
-  },
-  {
-    "rank": 69,
-    "code": "FPCY-CCMY",
-    "tier": "round2",
-    "team": "CORVUS"
-  },
-  {
-    "rank": 70,
     "code": "PNJA-49D3",
     "tier": "round2",
     "team": "CORVUS"
   },
   {
-    "rank": 71,
+    "rank": 68,
+    "code": "DG8S-GEWR",
+    "tier": "round2",
+    "team": "MONOCEROS"
+  },
+  {
+    "rank": 69,
     "code": "Y88B-PPPU",
     "tier": "round2",
     "team": "INDUS"
   },
   {
-    "rank": 72,
+    "rank": 70,
     "code": "BPUR-7PFY",
     "tier": "round2",
     "team": "KNIGHTS"
   },
   {
-    "rank": 73,
-    "code": "26N6-WDEM",
-    "tier": "round2",
-    "team": "CEPHEUS"
-  },
-  {
-    "rank": 74,
+    "rank": 71,
     "code": "MSES-SH6K",
     "tier": "round2",
     "team": "CETUS"
+  },
+  {
+    "rank": 72,
+    "code": "SYU9-5VQW",
+    "tier": "round2",
+    "team": "CORVUS"
+  },
+  {
+    "rank": 73,
+    "code": "FPCY-CCMY",
+    "tier": "round2",
+    "team": "CORVUS"
+  },
+  {
+    "rank": 74,
+    "code": "26N6-WDEM",
+    "tier": "round2",
+    "team": "CEPHEUS"
   },
   {
     "rank": 75,
@@ -477,68 +477,32 @@ export const ROUND2_CERTIFICATE_VERIFICATIONS: readonly Round2Verification[] = [
   },
   {
     "rank": 80,
-    "code": "449A-6RVR",
+    "code": "FDHQ-NCAY",
     "tier": "round2",
-    "team": "CARINA"
+    "team": "DORADO"
   },
   {
     "rank": 81,
-    "code": "WUH4-NEM9",
-    "tier": "round2",
-    "team": "PHOENIX"
-  },
-  {
-    "rank": 82,
-    "code": "J49F-8FXU",
-    "tier": "round2",
-    "team": "ORION"
-  },
-  {
-    "rank": 83,
-    "code": "BNHZ-J4RN",
-    "tier": "round2",
-    "team": "ARIES"
-  },
-  {
-    "rank": 84,
-    "code": "4N59-U3ZT",
-    "tier": "round2",
-    "team": "NORMA"
-  },
-  {
-    "rank": 85,
-    "code": "FPNN-ER62",
-    "tier": "round2",
-    "team": "CEPHEUS"
-  },
-  {
-    "rank": 86,
-    "code": "TQW2-JUPR",
-    "tier": "round2",
-    "team": "CETUS"
-  },
-  {
-    "rank": 89,
-    "code": "R65K-YUBR",
-    "tier": "round2",
-    "team": "TEAM 33"
-  },
-  {
-    "rank": 93,
-    "code": "9E2U-TZKB",
-    "tier": "round2",
-    "team": "INDUS"
-  },
-  {
-    "rank": 96,
     "code": "65MP-KJ56",
     "tier": "round2",
     "team": "CETUS"
   },
   {
-    "rank": 97,
-    "code": "FDHQ-NCAY",
+    "rank": 82,
+    "code": "9E2U-TZKB",
     "tier": "round2",
-    "team": "DORADO"
+    "team": "INDUS"
+  },
+  {
+    "rank": 83,
+    "code": "TQW2-JUPR",
+    "tier": "round2",
+    "team": "CETUS"
+  },
+  {
+    "rank": 84,
+    "code": "R65K-YUBR",
+    "tier": "round2",
+    "team": "TEAM 33"
   }
 ];

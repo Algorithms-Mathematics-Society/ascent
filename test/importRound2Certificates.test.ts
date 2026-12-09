@@ -14,10 +14,10 @@ describe("Round 2 certificate imports", () => {
     expect(staleRecipientIds(existing, new Set(["keep", "old-address"]), "round2")).toEqual([]);
   });
   it("defaults to dry run and withholds finalists", () => {
-    expect(parseArgs([])).toMatchObject({ commit: false, tier: "round2" });
-    expect(buildPlan(manifest, emails, "round2", "/tmp", manifest)).toHaveLength(60);
+    expect(parseArgs([])).toMatchObject({ commit: false, tier: "all", emails: "finals-email/round2-emails-final.json", ranking: "finals-email/round2-final-ranking.csv" });
+    expect(buildPlan(manifest, emails, "round2", "/tmp", manifest)).toHaveLength(54);
     expect(buildPlan(manifest, emails, "finalist", "/tmp", manifest)).toHaveLength(30);
-    expect(buildPlan(manifest, emails, "all", "/tmp", manifest)).toHaveLength(90);
+    expect(buildPlan(manifest, emails, "all", "/tmp", manifest)).toHaveLength(84);
     expect(() => parseArgs(["--tier", "oops"])).toThrow();
   });
   it("rejects changed identities against the ranking that owns the email map", () => {
@@ -40,7 +40,7 @@ describe("Round 2 certificate imports", () => {
     expect(() => fileDocument(entry, Buffer.alloc(5_000_000))).toThrow();
   });
   it("publishes unique verification records without names or institutions", () => {
-    expect(new Set(ALL_CERTIFICATE_VERIFICATIONS.map(r => r.code)).size).toBe(224);
+    expect(new Set(ALL_CERTIFICATE_VERIFICATIONS.map(r => r.code)).size).toBe(218);
     for (const record of records) {
       expect(findCertificateVerification(record.code.toLowerCase())).toEqual(record);
       expect(Object.keys(record).sort()).toEqual(["code", "rank", "team", "tier"]);

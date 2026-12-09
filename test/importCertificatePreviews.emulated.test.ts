@@ -36,7 +36,7 @@ suite("private preview importer isolated emulator", () => {
     writeFileSync(join(dir, "provenance.json"), JSON.stringify({ assets }));
   });
   afterAll(async () => { if (app) await deleteApp(app); if (dir) rmSync(dir, { recursive: true, force: true }); });
-  it("publishes120 private assets and organizer access without participant mutations or shared chunk cleanup", async () => {
+  it("publishes every private asset and organizer access without participant mutations or shared chunk cleanup", async () => {
     const participants = ["certificate_recipients", "round2_certificate_recipients", "round2_results", "finalist_card_recipients"];
     const snapshot = async () => Promise.all(participants.map(async name => (await db.collection(name).get()).docs.map(doc => ({ id: doc.id, data: doc.data() }))));
     const before = await snapshot();
@@ -50,7 +50,8 @@ suite("private preview importer isolated emulator", () => {
     await chunks.doc("preview-keep-sentinel").set({ file_id: "old-shared-asset", data: Buffer.from("keep") });
     const args = ["--commit", "--verify", "--project", project, ...organizer];
     await success(args); await success(args);
-    expect((await previews.get()).size).toBe(121);
+    // Every certificate, the 30 finalist cards, and the untouched future-edition doc.
+    expect((await previews.get()).size).toBe(records.length + 30 + 1);
     expect((await previews.doc("stale").get()).exists).toBe(false); expect((await previews.doc("future").get()).exists).toBe(true);
     expect((await role.get()).data()).toEqual({ enabled: true, name: "Preview Owner" });
     expect((await chunks.doc("preview-keep-sentinel").get()).exists).toBe(true);

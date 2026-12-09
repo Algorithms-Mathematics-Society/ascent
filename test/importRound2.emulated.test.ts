@@ -33,6 +33,10 @@ suite("Round 2 CLI imports against isolated Firestore", () => {
     expect(result.code, result.output).toBe(0);
   };
   const commit = ["--commit", "--verify", "--project", project];
+  // The certificate importer defaults to --tier all; these runs exercise the scoped round2 tier.
+  const certCommit = [...commit, "--tier", "round2"];
+  const certVerify = ["--verify", "--project", project, "--tier", "round2"];
+  const round2Count = records.filter(r => r.tier === "round2").length;
   beforeAll(async () => {
     if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8287" || process.env.FIREBASE_PROJECT_ID !== project) throw new Error("Importer suite requires its dedicated demo emulator at 127.0.0.1:8287.");
     dir = mkdtempSync(join(tmpdir(), "ascent-import-review-"));
@@ -52,29 +56,29 @@ suite("Round 2 CLI imports against isolated Firestore", () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
   it("imports, reruns, fails closed on drift, and preserves excluded records", async () => {
-    await success("certificates", commit);
+    await success("certificates", certCommit);
     const recipients = db.collection("round2_certificate_recipients");
-    expect((await recipients.get()).size).toBe(60);
-    await success("certificates", commit);
-    expect((await recipients.get()).size).toBe(60);
+    expect((await recipients.get()).size).toBe(round2Count);
+    await success("certificates", certCommit);
+    expect((await recipients.get()).size).toBe(round2Count);
     const entry = records.find(r => r.tier === "round2")!;
     const recipient = recipients.doc(emailHash(emails[String(entry.rank)]));
     const stored = (await recipient.get()).data()!;
     const chunk = db.collection("certificate_file_chunks").doc(`${stored.file_id}_0`);
     const original = (await chunk.get()).data()!;
     await chunk.delete();
-    expect((await run("certificates", ["--verify", "--project", project])).code).not.toBe(0);
-    await success("certificates", commit);
+    expect((await run("certificates", certVerify)).code).not.toBe(0);
+    await success("certificates", certCommit);
     await chunk.set({ ...original, data: Buffer.from("corrupt") });
-    expect((await run("certificates", ["--verify", "--project", project])).code).not.toBe(0);
-    await success("certificates", commit);
+    expect((await run("certificates", certVerify)).code).not.toBe(0);
+    await success("certificates", certCommit);
     // Organizer previews and in-flight downloads can retain the previous file ID.
     // A changed participant certificate must not delete those shared bytes.
     const preview = db.collection("certificate_preview_assets").doc(stored.file_id);
     await preview.set({ ...stored, asset_type: "certificate", preview_active: true });
     const revisedBytes = Buffer.concat([Buffer.from(original.data), Buffer.from("updated export")]);
     writeFileSync(join(dir, `${String(entry.rank).padStart(3, "0")} · Person ${entry.rank}.png`), revisedBytes);
-    await success("certificates", commit);
+    await success("certificates", certCommit);
     const revised = (await recipient.get()).data()!;
     expect(revised.file_id).not.toBe(stored.file_id);
     expect((await preview.get()).get("file_id")).toBe(stored.file_id);
@@ -83,23 +87,23 @@ suite("Round 2 CLI imports against isolated Firestore", () => {
     await recipients.doc("stale-address").set(stored);
     await recipients.doc("held-finalist").set({ ...stored, tier: "finalist", rank: 1 });
     await recipients.doc("future-edition").set({ ...stored, edition: "ascent-2027" });
-    const staleCheck = await run("certificates", ["--verify", "--project", project]);
+    const staleCheck = await run("certificates", certVerify);
     expect(staleCheck.code).not.toBe(0);
     expect(staleCheck.output).toContain("unexpected recipient");
-    await success("certificates", commit);
+    await success("certificates", certCommit);
     expect((await recipients.doc("stale-address").get()).exists).toBe(false);
     expect((await recipients.doc("held-finalist").get()).exists).toBe(true);
     expect((await recipients.doc("future-edition").get()).exists).toBe(true);
     writeFileSync(join(dir, "manifest.csv"), manifest.replace("Person 1,", "Wrong person,"));
-    const identityCheck = await run("certificates", commit);
+    const identityCheck = await run("certificates", certCommit);
     expect(identityCheck.code).not.toBe(0);
     expect(identityCheck.output).toContain("Identity mismatch at rank 1");
-    expect((await recipients.get()).size).toBe(62);
+    expect((await recipients.get()).size).toBe(round2Count + 2);
     writeFileSync(join(dir, "manifest.csv"), manifest);
     await success("certificates", [...commit, "--tier", "all"]);
     expect((await recipients.doc("held-finalist").get()).exists).toBe(false);
     expect((await recipients.doc("future-edition").get()).exists).toBe(true);
-    expect((await recipients.get()).size).toBe(91);
+    expect((await recipients.get()).size).toBe(records.length + 1);
     await success("results", commit);
     await success("results", commit);
     const results = db.collection("round2_results");

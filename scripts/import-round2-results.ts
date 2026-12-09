@@ -262,8 +262,8 @@ type CliOptions = {
 
 export function parseArgs(argv: readonly string[]): CliOptions {
   const options: CliOptions = {
-    csv: resolve(process.cwd(), "finals-email", "round2-ranking.csv"),
-    emails: resolve(process.cwd(), "finals-email", "round2-emails.json"),
+    csv: resolve(process.cwd(), "finals-email", "round2-final-ranking.csv"),
+    emails: resolve(process.cwd(), "finals-email", "round2-emails-final.json"),
     commit: false,
     verify: false,
   };

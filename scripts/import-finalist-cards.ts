@@ -79,7 +79,9 @@ async function main() {
     assertFinalistIdentity(entry, certificates[index].data());
     const prior = existing.docs.find(doc => doc.id === entry.hash);
     if (prior) {
-      assertFinalistIdentity(entry, prior.data());
+      // A re-rank moves people between ranks; the card under this email must
+      // still belong to the same person, identified by their verification code.
+      if (prior.get("verification_code") !== entry.code || prior.get("edition") !== "ascent-2026" || prior.get("round") !== 2) throw new Error(`Rank ${entry.rank}: card recipient conflict.`);
       if (prior.get("asset_type") !== "finalist_card") throw new Error(`Rank ${entry.rank}: conflicting card asset type.`);
     }
   });

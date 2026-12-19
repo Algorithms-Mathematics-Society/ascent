@@ -24,7 +24,7 @@ export default defineConfig({
       "**/dist/**",
       "**/.{idea,git,cache,output,temp}/**",
       "**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build}.config.*",
-      ...(process.env.VITEST_CONCURRENCY === "true" ? [] : ["test/concurrency.test.ts", "test/emailDelivery.emulated.test.ts"]),
+      ...(process.env.VITEST_CONCURRENCY === "true" ? [] : ["test/concurrency.test.ts", "test/emailDelivery.emulated.test.ts", "test/finalistCheckin.emulated.test.ts"]),
       ...(isRulesRun ? [] : ["test/rules/**", "test/rateLimit.test.ts"]),
     ],
   },

@@ -20,6 +20,16 @@ service cloud.firestore {
     match /finalist_card_recipients/{id} { allow read, write: if false; }
 
     match /round2_results/{id} { allow read, write: if false; }
+    match /_rate_limits_finals_gate/{id} { allow read, write: if false; }
+
+    // The finals check-in sheet is only reachable through the server.
+    match /finalist_checkins/{id} {
+      allow read, write: if false;
+
+      match /history/{entryId} {
+        allow read, write: if false;
+      }
+    }
 
     match /applications/{uid} {
       // Candidate entries are server-managed; candidates do not authenticate.

@@ -5,6 +5,7 @@ import type { AdminRole } from "@/lib/adminSecurity";
 
 const ITEMS = [
   { href: "/admin", label: "Registrations" },
+  { href: "/admin-finals", label: "Check-in" },
   { href: "/admin/reminders", label: "Reminders" },
   { href: "/admin/email", label: "Email" },
   { href: "/admin/analytics", label: "Analytics" },

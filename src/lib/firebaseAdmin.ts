@@ -119,8 +119,3 @@ export function adminServerTimestamp() {
     ? CloudFieldValue.serverTimestamp()
     : AdminFieldValue.serverTimestamp();
 }
-
-/** Field deletion sentinel matching the active Firestore client, like the timestamp above. */
-export function adminDeleteField() {
-  return vercelIdentity ? CloudFieldValue.delete() : AdminFieldValue.delete();
-}

@@ -9,11 +9,7 @@ const nextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/admin-finals", headers: [
-      { key: "Referrer-Policy", value: "same-origin" },
-      { key: "X-Robots-Tag", value: "noindex, nofollow" },
-      { key: "X-Frame-Options", value: "DENY" },
-    ] }, { source: "/certificate", headers: [
+    return [{ source: "/certificate", headers: [
       { key: "Cache-Control", value: "private, no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
       { key: "X-Robots-Tag", value: "noindex, nofollow" },

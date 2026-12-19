@@ -149,29 +149,3 @@ export async function consumeSlidingWindows(
     return { overLimitIndex: -1 };
   });
 }
-
-/**
- * Give back one slot per window after a success, so only failures count.
- * Reserving first and releasing after is what stops a parallel burst of
- * guesses from all passing the limit before the first failure is recorded.
- * Plain (unsharded) windows only.
- */
-export async function releaseSlidingWindows(
-  db: Firestore,
-  windows: Omit<SlidingWindowSpec, "shards">[],
-): Promise<void> {
-  await db.runTransaction(async (transaction) => {
-    const refs = windows.map((window) => db.collection(window.collection).doc(window.key));
-    const snapshots = await transaction.getAll(...refs);
-    const now = Date.now();
-    snapshots.forEach((snapshot, index) => {
-      const { windowMs } = windows[index];
-      const recent = recentTimestamps(snapshot.data(), windowMs, now);
-      if (!recent.length) return;
-      transaction.set(refs[index], {
-        timestamps: recent.slice(0, -1),
-        expiresAt: new Date(now + windowMs + 60 * 60 * 1000),
-      });
-    });
-  });
-}

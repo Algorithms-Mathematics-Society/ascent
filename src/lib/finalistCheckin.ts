@@ -39,6 +39,8 @@ export type CheckinRoster = {
   people: CheckinPerson[];
   viewer: FinalsViewer;
   loadedAt: string;
+  /** Opaque. Sent back with the next poll so a quiet one costs a single read. */
+  cursor: string | null;
 };
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -76,7 +78,7 @@ const TEE_ERROR = "Choose a tee size from the list.";
 
 export type CheckinPatch =
   | { action: "mark"; id: string; step: CheckinStep; value: boolean }
-  | { action: "details"; id: string; tee: TeeSize | null; name?: string };
+  | { action: "details"; id: string; tee?: TeeSize | null; name?: string };
 
 export function parseCheckinPatch(body: Body): Parsed<CheckinPatch> {
   if (!isCheckinId(body.id)) return bad("Choose a person from the list.");
@@ -86,12 +88,19 @@ export function parseCheckinPatch(body: Body): Parsed<CheckinPatch> {
     return { ok: true, value: { action: "mark", id: body.id, step: body.step, value: body.value } };
   }
   if (body.action === "details") {
-    const tee = parseTee(body.tee);
-    if (tee === undefined) return bad(TEE_ERROR);
-    if (body.name === undefined) return { ok: true, value: { action: "details", id: body.id, tee } };
-    const name = cleanPersonName(body.name);
-    if (!name) return bad(NAME_ERROR);
-    return { ok: true, value: { action: "details", id: body.id, tee, name } };
+    // Each field is optional, so saving one never sends a stale copy of the other.
+    const value: CheckinPatch = { action: "details", id: body.id };
+    if (body.tee !== undefined) {
+      const tee = parseTee(body.tee);
+      if (tee === undefined) return bad(TEE_ERROR);
+      value.tee = tee;
+    }
+    if (body.name !== undefined) {
+      const name = cleanPersonName(body.name);
+      if (!name) return bad(NAME_ERROR);
+      value.name = name;
+    }
+    return "tee" in value || "name" in value ? { ok: true, value } : bad("Nothing to change.");
   }
   return bad("Unknown check-in action.");
 }

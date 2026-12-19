@@ -29,7 +29,7 @@ export default async function AdminFinalsPage() {
   const actor = await getFinalsActor((name) => jar.get(name)?.value);
   const roster = actor
     ? {
-        people: await getFinalistCheckins(),
+        ...(await getFinalistCheckins()),
         viewer: { email: actor.email, via: actor.via },
         loadedAt: new Date().toISOString(),
       }

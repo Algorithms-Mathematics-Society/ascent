@@ -7,6 +7,9 @@ const state = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
   failLimiter: false,
   gateReads: 0,
+  fullReads: 0,
+  clock: 1_000,
+  failReleases: 0,
   verifySessionCookie: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
@@ -27,16 +30,21 @@ vi.mock("@/lib/firebaseAdmin", () => {
     collection: (name: string) => collectionRef(`${path}/${name}`),
     get: async () => { if (path === "admin_config/finals_gate") state.gateReads++; return snapshot(path); },
   });
+  const list = (path: string) => [...state.docs.keys()].filter((key) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/")).map(snapshot);
   const collectionRef = (path: string) => ({
     path, doc: (id: string) => docRef(`${path}/${id}`),
-    get: async () => ({ docs: [...state.docs.keys()].filter((key) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/")).map(snapshot) }),
+    get: async () => { state.fullReads++; return { docs: list(path), readTime: { seconds: state.clock, nanoseconds: 0 } }; },
+    orderBy: () => ({ limit: () => ({ get: async () => {
+      const seconds = (doc: ReturnType<typeof snapshot>) => (doc.data()?.updated_at as { seconds: number } | undefined)?.seconds ?? 0;
+      return { docs: list(path).filter(seconds).sort((a, b) => seconds(b) - seconds(a) || b.id.localeCompare(a.id)).slice(0, 1) };
+    } }) }),
   });
   const set = (path: string, data: Record<string, unknown>) => state.docs.set(path, data);
   type Ref = { path: string; get: () => Promise<unknown> };
   let tail: Promise<unknown> = Promise.resolve();
   return {
     adminAuth: { verifySessionCookie: state.verifySessionCookie },
-    adminServerTimestamp: () => ({ seconds: 1 }),
+    adminServerTimestamp: () => ({ seconds: state.clock, nanoseconds: 5 }),
     adminDeleteField: () => DELETE,
     adminDb: {
       collection: collectionRef,
@@ -48,7 +56,11 @@ vi.mock("@/lib/firebaseAdmin", () => {
             if (state.failLimiter && refs.some((ref) => ref.path.startsWith("_rate_limits"))) throw new Error("unavailable");
             return refs.map((ref) => snapshot(ref.path));
           },
-          set: (ref: Ref, data: Record<string, unknown>) => set(ref.path, data),
+          set: (ref: Ref, data: Record<string, unknown>) => {
+            const before = (state.docs.get(ref.path)?.timestamps as number[] | undefined)?.length ?? 0;
+            if (state.failReleases && ref.path.startsWith("_rate_limits") && (data.timestamps as number[]).length < before) { state.failReleases--; throw new Error("unavailable"); }
+            set(ref.path, data);
+          },
           create: (ref: Ref, data: Record<string, unknown>) => { if (state.docs.has(ref.path)) throw new Error("exists"); set(ref.path, data); },
           update: (ref: Ref, data: Record<string, unknown>) => {
             const next = structuredClone(state.docs.get(ref.path)!);
@@ -95,7 +107,7 @@ const limiter = () => Object.fromEntries([...state.docs].filter(([path]) => path
 beforeEach(async () => {
   vi.unstubAllEnvs();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  state.docs.clear(); state.failLimiter = false; state.gateReads = 0; jar.value = {};
+  state.docs.clear(); state.failLimiter = false; state.gateReads = 0; state.fullReads = 0; state.clock = 1_000; state.failReleases = 0; jar.value = {};
   state.verifySessionCookie.mockReset().mockRejectedValue(new Error("not a Firebase session"));
   const stored = await createGate(EMAIL, PASSWORD);
   state.docs.set(GATE, stored);
@@ -144,6 +156,30 @@ describe("roster route access", () => {
     const other = signSession({ ...gate, secret: "0".repeat(64) });
     expect((await GET(request("GET", undefined, { cookie: `${FINALS_SESSION_COOKIE}=${other}` }))).status).toBe(503);
     get.mockRestore();
+  });
+});
+
+describe("polling cursor", () => {
+  const poll = async (cursor?: string | null) => (await GET(request("GET", undefined, {}, `/api/admin-finals${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`))).json();
+  it("answers unchanged from one document until any device writes", async () => {
+    await mark(true);
+    expect((await poll()).cursor).toBeNull(); // too fresh to trust
+    state.clock += 10;
+    const { cursor } = await poll();
+    expect(cursor).toBe("01:1000.5");
+    const reads = state.fullReads;
+    const quiet = await poll(cursor);
+    expect(quiet).toMatchObject({ success: true, unchanged: true, viewer: { email: EMAIL } });
+    expect(quiet.people).toBeUndefined();
+    expect(state.fullReads).toBe(reads);
+    await mark(true, {}, "02");
+    const changed = await poll(cursor);
+    expect(changed.unchanged).toBeUndefined();
+    expect(changed.people[1].marks.lunch).toBeTruthy();
+  });
+  it.each(["", "nonsense", "01:1000", "01:1000.5x", "99:1.1"])("reads everything for the cursor %j", async (cursor) => {
+    await mark(true);
+    expect((await poll(cursor)).people).toHaveLength(2);
   });
 });
 
@@ -218,6 +254,13 @@ describe("login", () => {
   it("never counts good logins", async () => {
     for (let index = 0; index < 15; index++) expect((await login(EMAIL, PASSWORD)).status).toBe(200);
     expect(limiter()).toEqual({ ip: 0, all: 0 });
+  });
+  it("gives the slot back on a second try when the first release fails", async () => {
+    state.failReleases = 1;
+    expect((await login(EMAIL, PASSWORD)).status).toBe(200);
+    expect(limiter()).toEqual({ ip: 0, all: 0 });
+    state.failReleases = 2;
+    expect((await login(EMAIL, PASSWORD)).status).toBe(200);
   });
   it("stops after ten failures, even for the right password, and leaves sessions alone", async () => {
     for (let index = 0; index < 10; index++) expect((await login(EMAIL, "wrong-password")).status).toBe(401);

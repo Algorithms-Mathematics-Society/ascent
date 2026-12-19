@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import FinalistCheckin, { CheckinSheet } from "../src/components/admin/FinalistCheckin";
 import type { CheckinPerson, CheckinStep } from "../src/lib/finalistCheckin";
-import { CheckinStore, markKey, POLL_MS } from "../src/lib/finalistCheckinClient";
+import { CheckinStore, IDLE_POLL_MS, markKey, POLL_MS, storedUnsavedCount } from "../src/lib/finalistCheckinClient";
 
 const loadedAt = "2026-12-20T03:30:00.000Z";
 const saved = { at: loadedAt, by: "team@example.test" };
@@ -13,9 +13,14 @@ const person = (number: number, marks: CheckinPerson["marks"] = {}, extra: Parti
 type Call = { method: string; url: string; headers: Record<string, string>; body: Record<string, unknown>; reply: (status: number, body?: unknown) => void; fail: () => void };
 let calls: Call[];
 let store: CheckinStore;
+let storage: Map<string, string>;
+const viewer = { email: "team@example.test", via: "finals" as const };
+const CURSOR = "02:1766203200.123456000";
+const open = (via: "finals" | "admin" = "finals") => new CheckinStore({ people: [person(1), person(2)], loadedAt, cursor: CURSOR, viewer: { ...viewer, via } });
 const sent = (method: string) => calls.filter((call) => call.method === method);
 const flush = () => vi.advanceTimersByTimeAsync(0);
-const roster = (...people: CheckinPerson[]) => ({ success: true, people, viewer: { email: "team@example.test", via: "finals" }, loadedAt: "2026-12-20T04:30:00.000Z" });
+const roster = (...people: CheckinPerson[]) => ({ success: true, people, viewer, cursor: "01:1766203300.5", loadedAt: "2026-12-20T04:30:00.000Z" });
+const unchanged = { success: true, unchanged: true, viewer, loadedAt: "2026-12-20T04:31:00.000Z" };
 const cell = (id: string, step: CheckinStep) => {
   const view = store.getView();
   return { checked: Boolean(view.people.find((entry) => entry.id === id)?.marks[step]), state: view.states[markKey(id, step)] ?? "saved" };
@@ -24,6 +29,8 @@ const cell = (id: string, step: CheckinStep) => {
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(loadedAt) });
   calls = [];
+  storage = new Map();
+  vi.stubGlobal("sessionStorage", { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value), removeItem: (key: string) => storage.delete(key) });
   vi.stubGlobal("fetch", vi.fn((url: string, init: RequestInit) => new Promise((resolve, reject) => {
     init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
     calls.push({
@@ -33,7 +40,7 @@ beforeEach(() => {
       fail: () => reject(new TypeError("Failed to fetch")),
     });
   })));
-  store = new CheckinStore({ people: [person(1), person(2)], loadedAt });
+  store = open();
   store.start();
 });
 afterEach(() => { store.stop(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -62,7 +69,8 @@ describe("ticking", () => {
     await flush();
     calls[2].reply(200, { success: true, person: person(2, { arrived: saved }) });
     await flush();
-    expect(calls.map((call) => call.method)).toEqual(["PATCH", "PATCH", "PATCH"]);
+    // Then one look at the list, now that nothing is waiting.
+    expect(calls.map((call) => call.method)).toEqual(["PATCH", "PATCH", "PATCH", "GET"]);
     expect(store.getView().unsaved).toBe(0);
   });
 
@@ -123,12 +131,13 @@ describe("failures", () => {
     store.setMark("01", "lunch", true);
     calls[0].reply(status, { success: false, error: "Refused." });
     await flush();
+    sent("GET")[0].reply(200, roster(person(1), person(2)));
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(calls).toHaveLength(1);
+    expect(sent("PATCH")).toHaveLength(1);
     expect(store.getView().problems).toEqual([{ key: markKey("01", "lunch"), label: "Lunch for Person 1", error: "Refused.", canDiscard: true }]);
     store.retryNow();
-    expect(calls).toHaveLength(2);
-    calls[1].reply(status, { success: false, error: "Refused." });
+    expect(sent("PATCH")).toHaveLength(2);
+    sent("PATCH")[1].reply(status, { success: false, error: "Refused." });
     await flush();
     store.discard(markKey("01", "lunch"));
     expect(cell("01", "lunch")).toEqual({ checked: false, state: "saved" });
@@ -176,7 +185,6 @@ describe("polling", () => {
     expect(cell("01", "lunch")).toEqual({ checked: true, state: "saving" });
     sent("PATCH")[0].reply(403);
     await flush();
-    await vi.advanceTimersByTimeAsync(POLL_MS);
     sent("GET")[1].reply(200, roster(person(1), person(2)));
     await flush();
     expect(cell("01", "lunch")).toEqual({ checked: true, state: "unsaved" });
@@ -190,8 +198,50 @@ describe("polling", () => {
     sent("GET")[0].reply(200, roster(person(1), person(2)));
     await flush();
     expect(cell("01", "lunch")).toEqual({ checked: true, state: "saved" });
-    await vi.advanceTimersByTimeAsync(1_000);
     expect(sent("GET")).toHaveLength(2);
+    // Its own save changed the list, so the next poll asks for all of it.
+    expect(sent("GET")[1].url).toBe("/api/admin-finals");
+  });
+
+  it("sends the cursor, and treats an unchanged answer as a good poll", async () => {
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(calls[0].url).toBe(`/api/admin-finals?cursor=${encodeURIComponent(CURSOR)}`);
+    store.offline();
+    calls[0].reply(200, unchanged);
+    await flush();
+    expect(store.getView()).toMatchObject({ connection: "live", updatedAt: unchanged.loadedAt });
+    expect(store.getView().people).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(calls[1].url).toBe(calls[0].url);
+    calls[1].reply(200, roster(person(1, { dinner: saved }), person(2)));
+    await flush();
+    expect(cell("01", "dinner").checked).toBe(true);
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(calls[2].url).toContain(encodeURIComponent("01:1766203300.5"));
+  });
+
+  it("does not adopt the cursor of an answer it dropped", async () => {
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    store.setMark("01", "lunch", true);
+    sent("PATCH")[0].reply(403);
+    await flush();
+    sent("GET")[0].reply(200, unchanged);
+    await flush();
+    expect(store.getView().updatedAt).toBe(loadedAt);
+    expect(sent("GET")[1].url).toBe("/api/admin-finals");
+  });
+
+  it("slows down after two quiet minutes and speeds up on a change", async () => {
+    const answer = async (body: unknown) => { sent("GET").at(-1)!.reply(200, body); await flush(); };
+    for (let index = 0; index < 24; index++) { await vi.advanceTimersByTimeAsync(POLL_MS); await answer(unchanged); }
+    const quiet = sent("GET").length;
+    await vi.advanceTimersByTimeAsync(IDLE_POLL_MS - 1);
+    expect(sent("GET")).toHaveLength(quiet);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent("GET")).toHaveLength(quiet + 1);
+    await answer(roster(person(1, { dinner: saved }), person(2)));
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(sent("GET")).toHaveLength(quiet + 2);
   });
 
   it("pauses while hidden, resumes at once, and says when it is not connected", async () => {
@@ -243,10 +293,125 @@ describe("ended session", () => {
   });
 });
 
+describe("changes that are not saved yet", () => {
+  it("survive a reload of the tab and are sent again", async () => {
+    store.setMark("01", "lunch", true);
+    store.add("New Person", "L");
+    calls[0].fail();
+    await flush();
+    const { requestId } = JSON.parse([...storage.values()][0])[0].change;
+    store.stop();
+    calls = [];
+    expect(storedUnsavedCount()).toBe(2);
+
+    store = open();
+    expect(store.getView().unsaved).toBe(0); // hydration must match the server
+    store.start(); store.stop(); store.start(); // strict mode
+    expect(store.getView().unsaved).toBe(2);
+    expect(store.getView().problems).toHaveLength(2);
+    expect(cell("01", "lunch")).toEqual({ checked: true, state: "unsaved" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "POST", body: { requestId, name: "New Person" } });
+    calls[0].reply(200, { success: true, person: person(3, {}, { added: true }) });
+    await flush();
+    expect(calls[1].body).toMatchObject({ id: "01", step: "lunch", value: true });
+    calls[1].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    await flush();
+    expect(store.getView().unsaved).toBe(0);
+    expect(storage.size).toBe(0);
+  });
+
+  it("are dropped after six hours, and broken storage is harmless", () => {
+    store.setMark("01", "lunch", true);
+    vi.setSystemTime(Date.now() + 6 * 3600_000);
+    expect(storedUnsavedCount()).toBe(0);
+    storage.set([...storage.keys()][0], "{nonsense");
+    expect(storedUnsavedCount()).toBe(0);
+    vi.stubGlobal("sessionStorage", undefined);
+    store.setMark("02", "lunch", true);
+    expect(store.getView().unsaved).toBe(2);
+  });
+
+  it("all show as unsaved while offline, including ones not tried yet", async () => {
+    store.hide();
+    store.setMark("01", "lunch", true);
+    store.setMark("02", "lunch", true);
+    calls[0].fail();
+    await flush();
+    store.setMark("02", "dinner", true);
+    expect(store.getView().unsaved).toBe(3);
+    expect(store.getView().problems.map((problem) => problem.error)).toEqual(Array(3).fill("No connection."));
+    for (const [id, step] of [["01", "lunch"], ["02", "lunch"], ["02", "dinner"]] as const) expect(cell(id, step).state).toBe("unsaved");
+  });
+
+  it("show a pending add and a pending removal at once", async () => {
+    store.add("New Person", null);
+    store.remove("02");
+    expect(store.getView().adding).toMatchObject([{ name: "New Person", refused: false }]);
+    expect([...store.getView().removing]).toEqual(["02"]);
+    calls[0].reply(409, { success: false, error: "The list is full." });
+    await flush();
+    expect(store.getView().adding).toMatchObject([{ name: "New Person", refused: true }]);
+    calls[1].reply(200, { success: true, id: "02" });
+    await flush();
+    expect(store.getView().removing.size).toBe(0);
+    expect(store.getView().people.map((entry) => entry.id)).toEqual(["01"]);
+  });
+
+  it("send only the detail that was edited", () => {
+    store.setDetails("01", { name: "New Name" });
+    expect(calls[0].body).toEqual({ action: "details", id: "01", name: "New Name" });
+    store.setDetails("02", { tee: null });
+    expect(store.getView().people[1]).toMatchObject({ tee: null, name: "Person 2" });
+  });
+});
+
+describe("late and passing refusals", () => {
+  it("ignores a 401 from before the latest sign-in", async () => {
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    store.setMark("01", "lunch", true);
+    sent("PATCH")[0].reply(401);
+    await flush();
+    store.resume();
+    await flush();
+    sent("GET")[0].reply(401); // asked before signing in
+    await flush();
+    expect(store.getView().expired).toBe(false);
+    expect(sent("PATCH")).toHaveLength(2);
+    expect(sent("GET")).toHaveLength(2);
+  });
+
+  it("sends a change again when its 401 predates the sign-in", async () => {
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    store.setMark("01", "lunch", true);
+    sent("GET")[0].reply(401);
+    await flush();
+    store.resume();
+    sent("PATCH")[0].reply(401);
+    await flush();
+    expect(store.getView().expired).toBe(false);
+    expect(sent("PATCH")).toHaveLength(2);
+  });
+
+  it("asks once more before signing an administrator out", async () => {
+    store.stop();
+    store = open("admin");
+    store.start();
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    calls[0].reply(401);
+    await flush();
+    expect(store.getView().expired).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    calls[1].reply(401);
+    await flush();
+    expect(store.getView().expired).toBe(true);
+  });
+});
+
 describe("markup", () => {
-  const viewer = { email: "team@example.test", via: "finals" as const };
+  const cursor = null;
   it("labels real checkboxes and says who marked them and when", () => {
-    const html = renderToStaticMarkup(<CheckinSheet roster={{ people: [person(1, { breakfast: saved }, { tentative: true, tee: null })], viewer, loadedAt }} />);
+    const html = renderToStaticMarkup(<CheckinSheet roster={{ people: [person(1, { breakfast: saved }, { tentative: true, tee: null })], viewer, loadedAt, cursor }} />);
     expect(html).toContain('role="checkbox" aria-checked="true" aria-label="Breakfast, Person 1"');
     expect(html).toContain('role="checkbox" aria-checked="false" aria-label="Lunch, Person 1"');
     expect(html).toContain("Marked by team@example.test at 09:00 IST");
@@ -255,7 +420,7 @@ describe("markup", () => {
     expect(html).toContain("Live · updated 09:00");
   });
   it("explains an empty roster", () => {
-    const html = renderToStaticMarkup(<CheckinSheet roster={{ people: [], viewer, loadedAt }} />);
+    const html = renderToStaticMarkup(<CheckinSheet roster={{ people: [], viewer, loadedAt, cursor }} />);
     expect(html).toContain("has not been loaded yet");
     expect(html).not.toContain("Add a person");
   });

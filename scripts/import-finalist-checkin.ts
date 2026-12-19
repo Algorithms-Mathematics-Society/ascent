@@ -91,6 +91,7 @@ export async function syncRoster(
         added: false,
         marks: {},
         created_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
       });
       continue;
     }

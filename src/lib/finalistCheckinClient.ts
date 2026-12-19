@@ -3,6 +3,7 @@
  * rules can be tested directly:
  * - every change waits in one serial queue and stays visibly unsaved until
  *   the server confirms it;
+ * - unsaved changes survive a reload of the tab;
  * - a poll never overwrites a change that is waiting, failed or newer.
  */
 import {
@@ -13,13 +14,25 @@ import {
   type CheckinPerson,
   type CheckinRoster,
   type CheckinStep,
+  type FinalsViewer,
   type TeeSize,
 } from "./finalistCheckin";
 
 export const FINALS_API = "/api/admin-finals";
+/** Around any change. After two quiet minutes polls slow down to save reads. */
 export const POLL_MS = 5_000;
+export const IDLE_POLL_MS = 15_000;
+const ACTIVE_MS = 2 * 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
+
+/**
+ * Session storage on purpose: it belongs to one tab, so two open tabs cannot
+ * lose or overwrite each other's changes. A duplicated tab may send a change
+ * twice, which is safe: marks are sets and adds carry an identifier.
+ */
+const STORAGE_KEY = "ascent-finals-unsaved";
+const KEEP_UNSAVED_MS = 6 * 60 * 60_000;
 
 type Reply = { status: number; body: Record<string, unknown> };
 
@@ -61,7 +74,7 @@ export async function finalsRequest(
 
 type Change =
   | { kind: "mark"; id: string; step: CheckinStep; value: boolean }
-  | { kind: "details"; id: string; tee: TeeSize | null; name?: string }
+  | { kind: "details"; id: string; tee?: TeeSize | null; name?: string }
   | { kind: "add"; name: string; tee: TeeSize | null; requestId: string }
   | { kind: "remove"; id: string };
 
@@ -73,10 +86,44 @@ type Op = {
   error: string;
   /** Once sent, a failed change may still have reached the server. */
   sent: boolean;
+  /** When it was made, so a forgotten one is not sent hours later. */
+  at: number;
 };
+
+type StoredOp = Pick<Op, "change" | "label" | "at"> & { key: string };
+
+function readStored(): StoredOp[] {
+  try {
+    const entries = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "[]") as StoredOp[];
+    return entries.filter(
+      (entry) =>
+        typeof entry?.key === "string" &&
+        typeof entry.label === "string" &&
+        ["mark", "details", "add", "remove"].includes(entry.change?.kind) &&
+        Date.now() - entry.at < KEEP_UNSAVED_MS,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeStored(ops: ReadonlyMap<string, Op>) {
+  try {
+    if (!ops.size) return sessionStorage.removeItem(STORAGE_KEY);
+    const entries = [...ops].map(([key, { change, label, at }]): StoredOp => ({ key, change, label, at }));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Private browsing or full storage: the change is still held by this page.
+  }
+}
+
+/** For the login form: changes waiting on this phone from before a reload. */
+export const storedUnsavedCount = () => readStored().length;
 
 export type CellState = "saved" | "saving" | "unsaved";
 export type CheckinProblem = { key: string; label: string; error: string; canDiscard: boolean };
+
+export type PendingAdd = { key: string; name: string; tee: TeeSize | null; refused: boolean };
 
 export type CheckinView = {
   /** What to draw: server data with local changes on top. */
@@ -84,6 +131,10 @@ export type CheckinView = {
   /** Confirmed by the server only. Use this for counts. */
   confirmed: CheckinPerson[];
   states: Readonly<Record<string, CellState>>;
+  adding: PendingAdd[];
+  /** People whose removal is on its way. */
+  removing: ReadonlySet<string>;
+  viewer: FinalsViewer;
   problems: CheckinProblem[];
   unsaved: number;
   connection: "live" | "checking" | "offline";
@@ -117,7 +168,16 @@ export class CheckinStore {
   private connection: CheckinView["connection"] = "live";
   private updatedAt: string;
   private expired = false;
+  private viewer: FinalsViewer;
+  private cursor: string | null;
 
+  private restored = false;
+  private lastChange = Date.now();
+  private lastContact = Date.now();
+  private lastError = "";
+  /** Bumped by every sign-in, so a late 401 from before it can be ignored. */
+  private session = 0;
+  private recheckedSession = false;
   private running = false;
   private visible = true;
   private pumping = false;
@@ -129,9 +189,11 @@ export class CheckinStore {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(initial: Pick<CheckinRoster, "people" | "loadedAt">) {
+  constructor(initial: CheckinRoster) {
     this.people = new Map(initial.people.map((person) => [person.id, person]));
     this.updatedAt = initial.loadedAt;
+    this.viewer = initial.viewer;
+    this.cursor = initial.cursor;
     this.render();
   }
 
@@ -145,7 +207,8 @@ export class CheckinStore {
 
   start() {
     this.running = true;
-    this.schedulePoll(POLL_MS);
+    this.restore();
+    this.schedulePoll();
     void this.pump();
   }
 
@@ -166,7 +229,7 @@ export class CheckinStore {
       });
       return;
     }
-    if (Date.now() - Date.parse(this.updatedAt) > POLL_MS * 2) this.setConnection("checking");
+    if (Date.now() - this.lastContact > IDLE_POLL_MS * 2) this.setConnection("checking");
     this.sendNow();
     void this.poll();
   }
@@ -183,6 +246,7 @@ export class CheckinStore {
   /** After signing in again: unsaved changes are sent straight away. */
   resume() {
     this.expired = false;
+    this.session++;
     this.connection = "checking";
     this.sendNow();
     void this.poll();
@@ -206,18 +270,18 @@ export class CheckinStore {
     );
   }
 
-  setDetails(id: string, tee: TeeSize | null, name?: string) {
+  setDetails(id: string, details: { tee?: TeeSize | null; name?: string }) {
     const person = this.people.get(id);
     if (!person) return;
     const key = detailsKey(id);
     const waiting = this.ops.get(key)?.change;
-    const waitingName = waiting?.kind === "details" ? waiting.name : undefined;
-    const nextName = name ?? waitingName;
-    this.enqueue(
-      key,
-      { kind: "details", id, tee, ...(nextName === undefined ? {} : { name: nextName }) },
-      `Details of ${nextName ?? person.name}`,
-    );
+    const change: Change = {
+      ...(waiting?.kind === "details" ? waiting : {}),
+      ...details,
+      kind: "details",
+      id,
+    };
+    this.enqueue(key, change, `Details of ${change.name ?? person.name}`);
   }
 
   add(name: string, tee: TeeSize | null) {
@@ -250,8 +314,20 @@ export class CheckinStore {
     void this.pump();
   }
 
+  /** Once, and after hydration: the first markup must match the server's. */
+  private restore() {
+    if (this.restored) return;
+    this.restored = true;
+    for (const { key, change, label, at } of readStored()) {
+      if (this.ops.has(key)) continue;
+      this.ops.set(key, { change, label, at, state: "retrying", error: "Sending again.", sent: true });
+    }
+    this.render();
+  }
+
   private enqueue(key: string, change: Change, label: string) {
     const previous = this.ops.get(key);
+    this.lastChange = Date.now();
     // A new object on purpose: the sender compares identity to notice that
     // the change it just delivered has been replaced by a newer one.
     this.ops.set(key, {
@@ -260,6 +336,7 @@ export class CheckinStore {
       state: previous && previous.state !== "queued" ? "retrying" : "queued",
       error: previous?.error ?? "",
       sent: previous?.sent ?? false,
+      at: Date.now(),
     });
     this.render();
     void this.pump();
@@ -281,12 +358,21 @@ export class CheckinStore {
 
   private async send(key: string, op: Op) {
     op.sent = true;
+    const { session } = this;
     const reply = await finalsRequest(...requestFor(op.change));
     this.epoch++;
+    // This answer may already be older than the list, so the next poll must
+    // read it in full rather than hear that nothing changed.
+    this.cursor = null;
+    this.lastChange = Date.now();
+    if (reply) this.lastContact = Date.now();
     const current = this.ops.get(key);
+    if (reply && reply.status < 500 && reply.status !== 429) {
+      this.failures = 0;
+      if (this.connection === "offline") this.connection = "checking";
+    }
 
     if (reply && reply.status < 300) {
-      this.failures = 0;
       this.applySuccess(op.change, reply.body);
       if (current === op) this.ops.delete(key);
       else if (current) {
@@ -294,7 +380,8 @@ export class CheckinStore {
         current.error = "";
       }
     } else if (reply?.status === 401) {
-      this.expire();
+      // Asked before the latest sign-in: simply ask again with the new session.
+      if (session === this.session) this.expire();
     } else if (op.change.kind === "remove" && reply?.status === 404) {
       this.people.delete(op.change.id);
       this.ops.delete(key);
@@ -306,7 +393,8 @@ export class CheckinStore {
       }
     } else if (current) {
       current.state = "retrying";
-      current.error = reply ? "The server could not save it." : "No connection.";
+      this.lastError = reply ? "The server could not save it." : "No connection.";
+      current.error = this.lastError;
       // To the back of the queue, so one bad change cannot hold up the rest.
       this.ops.delete(key);
       this.ops.set(key, current);
@@ -318,6 +406,8 @@ export class CheckinStore {
       }, delay);
     }
     this.render();
+    const drained = ![...this.ops.values()].some((waiting) => waiting.state !== "rejected");
+    if (drained) void this.poll();
   }
 
   private applySuccess(change: Change, body: Record<string, unknown>) {
@@ -334,19 +424,39 @@ export class CheckinStore {
     }
     this.clearPollTimer();
     this.polling = true;
-    const epoch = this.epoch;
-    const reply = await finalsRequest("GET");
+    const { epoch, session } = this;
+    const reply = await finalsRequest(
+      "GET",
+      undefined,
+      this.cursor ? `${FINALS_API}?cursor=${encodeURIComponent(this.cursor)}` : FINALS_API,
+    );
     this.polling = false;
-    let delay = POLL_MS;
+    if (session !== this.session) {
+      // Asked before the latest sign-in: the answer says nothing about now.
+      this.pollAgain = false;
+      void this.poll();
+      return;
+    }
+    if (this.expired) return;
 
+    let delay: number | undefined;
     if (reply?.status === 401) {
-      this.expire();
-    } else if (reply?.status === 200 && Array.isArray(reply.body.people)) {
+      // An administrator's session is checked over the network and can be
+      // refused by a passing fault, so ask once more before signing them out.
+      if (this.viewer.via === "admin" && !this.recheckedSession) {
+        this.recheckedSession = true;
+        delay = 1_000;
+      } else this.expire();
+    } else if (
+      reply?.status === 200 &&
+      (reply.body.unchanged === true || Array.isArray(reply.body.people))
+    ) {
       this.connection = "live";
+      this.lastContact = Date.now();
+      this.recheckedSession = false;
+      this.viewer = reply.body.viewer as FinalsViewer;
       if (epoch === this.epoch) {
-        this.people = new Map(
-          (reply.body.people as CheckinPerson[]).map((person) => [person.id, person]),
-        );
+        if (reply.body.unchanged !== true) this.applyRoster(reply.body as unknown as CheckinRoster);
         this.updatedAt = String(reply.body.loadedAt);
       } else {
         // A change finished while this answer was on its way, so it may be
@@ -367,10 +477,18 @@ export class CheckinStore {
     } else this.schedulePoll(delay);
   }
 
-  private schedulePoll(delay: number) {
+  private applyRoster(roster: CheckinRoster) {
+    const before = JSON.stringify([...this.people.values()]);
+    this.people = new Map(roster.people.map((person) => [person.id, person]));
+    this.cursor = roster.cursor;
+    if (JSON.stringify([...this.people.values()]) !== before) this.lastChange = Date.now();
+  }
+
+  private schedulePoll(delay?: number) {
     this.clearPollTimer();
     if (!this.running || !this.visible || this.expired) return;
-    this.pollTimer = setTimeout(() => void this.poll(), delay);
+    const usual = Date.now() - this.lastChange < ACTIVE_MS ? POLL_MS : IDLE_POLL_MS;
+    this.pollTimer = setTimeout(() => void this.poll(), delay ?? usual);
   }
 
   private expire() {
@@ -400,15 +518,25 @@ export class CheckinStore {
     const confirmed = [...this.people.values()].sort((left, right) => left.number - right.number);
     const states: Record<string, CellState> = {};
     const problems: CheckinProblem[] = [];
+    const adding: PendingAdd[] = [];
+    const removing = new Set<string>();
+    // While nothing gets through, a change that has not been tried yet is
+    // just as unsaved as the one that failed.
+    const blocked = this.expired || this.failures > 0 || this.connection === "offline";
     for (const [key, op] of this.ops) {
-      const failed = this.expired || op.state !== "queued";
+      const failed = blocked || op.state !== "queued";
+      const refused = op.state === "rejected";
+      if (op.change.kind === "add") {
+        adding.push({ key, name: op.change.name, tee: op.change.tee, refused });
+      }
+      if (op.change.kind === "remove" && !refused) removing.add(op.change.id);
       states[key] = failed ? "unsaved" : "saving";
       if (failed) {
         problems.push({
           key,
           label: op.label,
-          error: this.expired ? "Waiting for you to sign in." : op.error,
-          canDiscard: op.state === "rejected",
+          error: this.expired ? "Waiting for you to sign in." : op.error || (this.failures > 0 && this.lastError) || "No connection.",
+          canDiscard: refused,
         });
       }
     }
@@ -416,12 +544,16 @@ export class CheckinStore {
       confirmed,
       people: this.ops.size ? confirmed.map((person) => this.withLocalChanges(person)) : confirmed,
       states,
+      adding,
+      removing,
+      viewer: this.viewer,
       problems,
       unsaved: this.ops.size,
       connection: this.connection,
       updatedAt: this.updatedAt,
       expired: this.expired,
     };
+    if (this.restored) writeStored(this.ops);
     for (const listener of this.listeners) listener();
   }
 
@@ -435,7 +567,7 @@ export class CheckinStore {
     }
     const details = this.ops.get(detailsKey(person.id))?.change;
     return details?.kind === "details"
-      ? { ...person, marks, tee: details.tee, name: details.name ?? person.name }
+      ? { ...person, marks, tee: details.tee === undefined ? person.tee : details.tee, name: details.name ?? person.name }
       : { ...person, marks };
   }
 }

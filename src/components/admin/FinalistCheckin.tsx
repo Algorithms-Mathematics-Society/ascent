@@ -22,6 +22,7 @@ import {
   detailsKey,
   finalsRequest,
   markKey,
+  storedUnsavedCount,
   type CellState,
 } from "@/lib/finalistCheckinClient";
 
@@ -33,6 +34,7 @@ const SMALL_BUTTON = "min-h-11 px-3 text-sm font-semibold underline underline-of
 export default function FinalistCheckin({ initial }: { initial: CheckinRoster | null }) {
   const [roster, setRoster] = useState(initial);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [waiting, setWaiting] = useState(0);
 
   async function load(reportFailure: boolean) {
     const reply = await finalsRequest("GET");
@@ -43,7 +45,9 @@ export default function FinalistCheckin({ initial }: { initial: CheckinRoster | 
   // A link opened from another site arrives without the strict cookie, so a
   // signed-in phone would see the form. Ask once from this page before that.
   useEffect(() => {
-    if (!initial) void load(false);
+    if (initial) return;
+    setWaiting(storedUnsavedCount());
+    void load(false);
   }, [initial]);
 
   return (
@@ -56,6 +60,11 @@ export default function FinalistCheckin({ initial }: { initial: CheckinRoster | 
           <p className="mb-8 mt-3 text-sm leading-6 text-ascent-muted">
             For the organizing team. This phone stays signed in for the day.
           </p>
+          {waiting ? (
+            <p role="alert" className="mb-5 text-sm font-semibold text-ascent-danger">
+              {waiting} not saved yet. Sign in to send {waiting === 1 ? "it" : "them"}.
+            </p>
+          ) : null}
           {loadFailed ? (
             <p role="alert" className="mb-5 text-sm text-ascent-danger">
               The list could not be loaded. Try again.
@@ -140,8 +149,8 @@ export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
                 : "Not connected"}
           </p>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="hidden text-xs text-ascent-muted sm:inline">{roster.viewer.email}</span>
-            {roster.viewer.via === "admin" ? (
+            <span className="hidden text-xs text-ascent-muted sm:inline">{view.viewer.email}</span>
+            {view.viewer.via === "admin" ? (
               <a href="/admin" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
                 Admin
               </a>
@@ -152,7 +161,7 @@ export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-40 pt-8 sm:px-6 sm:pt-12">
+      <main className="mx-auto max-w-5xl px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <SheetTitle />
           <p className="font-display text-lg leading-snug text-ascent-muted sm:text-right">
@@ -181,10 +190,26 @@ export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
                   </p>
                 </div>
               ))}
+              {view.connection === "offline" && !view.expired ? (
+                <p className="col-span-full mt-1 bg-ascent-danger-tint py-1 text-center text-xs font-semibold text-ascent-danger">
+                  Not connected · new marks are not saved yet
+                </p>
+              ) : null}
             </div>
             <ul aria-label="Finalists">
               {view.people.map((person) => (
-                <PersonRow key={person.id} person={person} states={view.states} store={store} />
+                <PersonRow
+                  key={person.id}
+                  person={person}
+                  states={view.states}
+                  removing={view.removing.has(person.id)}
+                  store={store}
+                />
+              ))}
+              {view.adding.map((entry) => (
+                <li key={entry.key} className="border-b border-dashed border-ascent-border-strong py-3 font-display text-lg italic text-ascent-muted">
+                  {entry.refused ? `${entry.name} was not added` : `Adding ${entry.name}, not saved yet`}
+                </li>
               ))}
             </ul>
             <div className="flex flex-col gap-2 py-5 sm:flex-row sm:items-baseline sm:justify-between">
@@ -204,14 +229,14 @@ export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
       {view.expired || view.problems.length ? (
         <section
           aria-label="Unsaved changes"
-          className="fixed inset-x-0 bottom-0 z-20 max-h-[80vh] overflow-y-auto border-t-4 border-ascent-danger bg-ascent-danger-tint shadow-lg"
+          className="sticky bottom-0 z-20 max-h-[80vh] overflow-y-auto border-t-4 border-ascent-danger bg-ascent-danger-tint shadow-lg"
         >
           <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
             <div className="flex items-center justify-between gap-3">
               <p role="alert" className="text-sm font-semibold text-ascent-danger">
                 {view.expired
                   ? "Your session has ended. Sign in again."
-                  : `${view.problems.length} not saved yet.`}
+                  : `${view.unsaved} not saved yet.`}
               </p>
               {view.expired ? null : (
                 <Button className="min-h-11 shrink-0" onClick={() => store.retryNow()}>
@@ -240,7 +265,7 @@ export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
             {view.expired ? (
               <div className="mt-3 max-w-md pb-2">
                 <FinalsSignIn onSignedIn={() => store.resume()} />
-                {roster.viewer.via === "admin" ? (
+                {view.viewer.via === "admin" ? (
                   <a href="/admin-page-login" target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
                     Or sign in as an administrator in a new tab
                   </a>
@@ -271,17 +296,23 @@ function LockButton({ disabled }: { disabled: boolean }) {
 function PersonRow({
   person,
   states,
+  removing,
   store,
 }: {
   person: CheckinPerson;
   states: Readonly<Record<string, CellState>>;
+  removing: boolean;
   store: CheckinStore;
 }) {
   const [clearing, setClearing] = useState<CheckinStep | null>(null);
   const [editing, setEditing] = useState(false);
   const detailsState = states[detailsKey(person.id)] ?? "saved";
-  // Someone else may clear the mark while the question is open.
+  // Someone else may clear the mark while the question is open. It must then
+  // be forgotten, not come back by itself when the box is ticked again.
   const asking = clearing && person.marks[clearing] ? clearing : null;
+  useEffect(() => {
+    if (clearing && !asking) setClearing(null);
+  }, [clearing, asking]);
 
   function closeQuestion(step: CheckinStep) {
     setClearing(null);
@@ -289,17 +320,23 @@ function PersonRow({
   }
 
   return (
-    <li className="border-b border-ascent-border-strong py-2 odd:bg-ascent-surface even:bg-ascent-surface-subtle/60 md:py-0">
+    <li
+      className={cn(
+        "scroll-mb-40 scroll-mt-24 border-b border-ascent-border-strong py-2 odd:bg-ascent-surface even:bg-ascent-surface-subtle/60 md:py-0",
+        removing && "opacity-50",
+      )}
+    >
       <div className={cn(COLUMNS, "items-center")}>
         <div className="col-span-5 flex min-w-0 items-center gap-3 md:contents">
           <span className="font-mono text-xs text-ascent-muted">{person.id}</span>
           <div className="min-w-0 flex-1 font-display text-xl font-medium leading-tight md:py-1">
             <span className="break-words">{person.name}</span>
             {person.tentative ? <em className="ml-2 text-base font-normal text-ascent-gold-ink">tentative</em> : null}
-            {person.added ? (
+            {removing ? <em className="ml-2 text-base font-normal">removing, not saved yet</em> : null}
+            {person.added && !removing ? (
               <button
                 type="button"
-                className="ml-1 min-h-11 px-2 font-sans text-xs font-semibold text-ascent-muted underline underline-offset-4 md:min-h-0"
+                className="ml-1 min-h-11 px-2 font-sans text-xs font-semibold text-ascent-muted underline underline-offset-4"
                 aria-expanded={editing}
                 onClick={() => setEditing(!editing)}
               >
@@ -310,7 +347,7 @@ function PersonRow({
           <TeeSelect
             label={`Tee size, ${person.name}`}
             value={person.tee}
-            onChange={(tee) => store.setDetails(person.id, tee)}
+            onChange={(tee) => store.setDetails(person.id, { tee })}
             className={cn(
               "shrink-0 md:w-full",
               detailsState === "saved" && "border-transparent",
@@ -394,7 +431,7 @@ function MarkBox({
         aria-describedby={note ? `${id}-note` : undefined}
         title={note || undefined}
         onClick={onPress}
-        className="flex min-h-[3.25rem] w-full touch-manipulation flex-col items-center justify-center gap-1 rounded-control md:min-h-11"
+        className="flex min-h-[3.25rem] w-full scroll-mb-40 scroll-mt-24 touch-manipulation flex-col items-center justify-center gap-1 rounded-control md:min-h-11"
       >
         <span
           aria-hidden="true"
@@ -475,7 +512,7 @@ function EditPerson({
   function save(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
-    if (name.trim() !== person.name) store.setDetails(person.id, person.tee, name.trim());
+    if (name.trim() !== person.name) store.setDetails(person.id, { name: name.trim() });
     onClose();
   }
 
@@ -496,19 +533,36 @@ function EditPerson({
       ) : (
         <button
           type="button"
-          className={cn(SMALL_BUTTON, "text-ascent-danger")}
-          onClick={() => {
-            if (!removing) return setRemoving(true);
-            store.remove(person.id);
-            onClose();
-          }}
+          className={cn(SMALL_BUTTON, "text-ascent-danger disabled:opacity-50")}
+          disabled={removing}
+          onClick={() => setRemoving(true)}
         >
-          {removing ? "Yes, remove" : "Remove"}
+          Remove
         </button>
       )}
       <button type="button" className={SMALL_BUTTON} onClick={onClose}>
         Cancel
       </button>
+      {/* On its own line, so a double tap on Remove cannot also confirm it. */}
+      {removing && !marked ? (
+        <div role="group" aria-label="Confirm removing a person" className="flex basis-full flex-wrap items-center justify-end gap-2 text-sm">
+          <span>
+            Remove <strong>{person.name}</strong> from the list?
+          </span>
+          <Button variant="secondary" className="min-h-11" onClick={() => setRemoving(false)}>
+            Keep
+          </Button>
+          <Button
+            className="min-h-11"
+            onClick={() => {
+              store.remove(person.id);
+              onClose();
+            }}
+          >
+            Yes, remove
+          </Button>
+        </div>
+      ) : null}
     </form>
   );
 }

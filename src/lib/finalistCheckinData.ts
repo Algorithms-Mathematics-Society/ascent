@@ -59,12 +59,59 @@ function serialise(id: string, data: Data): CheckinPerson {
   };
 }
 
-export async function getFinalistCheckins(): Promise<CheckinPerson[]> {
+type Stamp = { seconds: number; nanoseconds: number };
+
+function stampOf(value: unknown): Stamp | null {
+  const stamp = value as Partial<Stamp> | null | undefined;
+  return typeof stamp?.seconds === "number" && typeof stamp.nanoseconds === "number"
+    ? { seconds: stamp.seconds, nanoseconds: stamp.nanoseconds }
+    : null;
+}
+
+const cursorOf = (id: string, stamp: Stamp) => `${id}:${stamp.seconds}.${stamp.nanoseconds}`;
+
+/**
+ * `updated_at` is set when the server handles a write, slightly before that
+ * write becomes visible, so two close writes can appear out of order. Until
+ * the newest one is this old no cursor is given, and the next poll reads the
+ * whole list again instead of trusting it.
+ */
+const CURSOR_SETTLE_SECONDS = 3;
+
+/** The cursor comes from the very documents that were read, removed ones included. */
+export async function getFinalistCheckins(): Promise<{
+  people: CheckinPerson[];
+  cursor: string | null;
+}> {
   const snapshot = await collection().get();
-  return snapshot.docs
-    .filter((doc) => doc.data().removed !== true)
-    .map((doc) => serialise(doc.id, doc.data()))
-    .sort((left, right) => left.number - right.number);
+  let newest: { id: string; stamp: Stamp } | null = null;
+  for (const doc of snapshot.docs) {
+    const stamp = stampOf(doc.data().updated_at);
+    if (!stamp) continue;
+    const order = newest
+      ? stamp.seconds - newest.stamp.seconds ||
+        stamp.nanoseconds - newest.stamp.nanoseconds ||
+        (doc.id > newest.id ? 1 : -1)
+      : 1;
+    if (order > 0) newest = { id: doc.id, stamp };
+  }
+  const settled =
+    newest && snapshot.readTime.seconds - newest.stamp.seconds > CURSOR_SETTLE_SECONDS;
+  return {
+    people: snapshot.docs
+      .filter((doc) => doc.data().removed !== true)
+      .map((doc) => serialise(doc.id, doc.data()))
+      .sort((left, right) => left.number - right.number),
+    cursor: newest && settled ? cursorOf(newest.id, newest.stamp) : null,
+  };
+}
+
+/** One document read. Anything unexpected about the cursor counts as a change. */
+export async function checkinsUnchanged(cursor: string | null): Promise<boolean> {
+  if (!cursor || !/^\d{2}:\d{1,12}\.\d{1,9}$/.test(cursor)) return false;
+  const { docs } = await collection().orderBy("updated_at", "desc").limit(1).get();
+  const stamp = stampOf(docs[0]?.data().updated_at);
+  return Boolean(stamp) && cursorOf(docs[0].id, stamp!) === cursor;
 }
 
 async function freshPerson(id: string): Promise<CheckinResult> {
@@ -100,6 +147,7 @@ export async function patchCheckin(input: CheckinPatch, actor: FinalsActor): Pro
         [`marks.${input.step}`]: input.value
           ? { at: adminServerTimestamp(), by: actor.email }
           : adminDeleteField(),
+        updated_at: adminServerTimestamp(),
       });
       transaction.create(
         historyRef,
@@ -117,9 +165,12 @@ export async function patchCheckin(input: CheckinPatch, actor: FinalsActor): Pro
       return { kind: "refused", error: "Only the names of people added on the day can be edited." };
     }
     const old = { tee: data.tee ?? null, name: data.name };
-    const next = { tee: input.tee, name: input.name ?? data.name };
+    const next = {
+      tee: input.tee === undefined ? old.tee : input.tee,
+      name: input.name ?? old.name,
+    };
     if (old.tee === next.tee && old.name === next.name) return null;
-    transaction.update(ref, next);
+    transaction.update(ref, { ...next, updated_at: adminServerTimestamp() });
     transaction.create(historyRef, historyEntry(actor, { action: "details", old, new: next }));
     return null;
   });
@@ -154,6 +205,7 @@ export async function addCheckin(input: CheckinAdd, actor: FinalsActor): Promise
         marks: {},
         request_id: input.requestId,
         created_at: adminServerTimestamp(),
+        updated_at: adminServerTimestamp(),
       });
       transaction.create(
         ref.collection("history").doc(randomUUID()),
@@ -179,7 +231,7 @@ export async function removeCheckin(
     if (Object.keys(storedMarks(data)).length) {
       return { kind: "refused" as const, error: "Clear this person's marks before removing them." };
     }
-    transaction.update(ref, { removed: true });
+    transaction.update(ref, { removed: true, updated_at: adminServerTimestamp() });
     transaction.create(
       ref.collection("history").doc(randomUUID()),
       historyEntry(actor, { action: "remove", old: { name: data.name, tee: data.tee ?? null } }),

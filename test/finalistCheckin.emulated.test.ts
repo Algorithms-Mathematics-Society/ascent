@@ -46,7 +46,7 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
     const steps = ["arrived", "breakfast", "lunch", "dinner", "goodies"] as const;
     await Promise.all([...steps, "lunch" as const, "lunch" as const].map((step, index) =>
       data.patchCheckin({ action: "mark", id: "01", step, value: true }, actor(`device-${index}`))));
-    const [first] = await data.getFinalistCheckins();
+    const { people: [first] } = await data.getFinalistCheckins();
     expect(Object.keys(first.marks).sort()).toEqual([...steps].sort());
     expect(first.marks.lunch).toEqual({ at: expect.stringMatching(/^\d{4}-.*Z$/), by: "desk@example.test" });
     const history = adminDb.collection("finalist_checkins").doc("01").collection("history");
@@ -65,20 +65,46 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
     const numbers = results.map((result) => (result.kind === "ok" ? result.person.number : null));
     expect(numbers[4]).toBe(numbers[0]); expect(numbers[5]).toBe(numbers[1]);
     expect([...new Set(numbers)].sort()).toEqual([4, 5, 6, 7]);
-    expect(await data.getFinalistCheckins()).toHaveLength(7);
+    expect((await data.getFinalistCheckins()).people).toHaveLength(7);
   }, 60_000);
 
   it("imports create-only: marks, tee edits and added people survive a rerun", async () => {
     const { data, sync } = await load();
     expect(await sync(false)).toMatchObject({ created: [], missing: ["01", "02", "03"] });
-    expect(await data.getFinalistCheckins()).toEqual([]);
+    expect(await data.getFinalistCheckins()).toEqual({ people: [], cursor: null });
     expect(await sync(true)).toMatchObject({ created: ["01", "02", "03"], kept: [] });
     await data.patchCheckin({ action: "mark", id: "01", step: "arrived", value: true }, actor("device"));
     await data.patchCheckin({ action: "details", id: "01", tee: "XL" }, actor("device"));
     await data.addCheckin({ name: "Added Person", tee: "S", requestId: id(1) }, actor("device"));
-    const before = await data.getFinalistCheckins();
+    const { people: before } = await data.getFinalistCheckins();
     expect(await sync(true)).toEqual({ created: [], kept: ["01", "02", "03"], missing: [], differing: [{ id: "01", fields: ["tee"] }], addedOnTheDay: 1 });
-    expect(await data.getFinalistCheckins()).toEqual(before);
+    expect((await data.getFinalistCheckins()).people).toEqual(before);
+  }, 60_000);
+
+  it("gives a cursor that holds until another device writes", async () => {
+    const { data, sync } = await load();
+    await sync(true);
+    expect((await data.getFinalistCheckins()).cursor).toBeNull();
+    const settled = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      const { cursor } = await data.getFinalistCheckins();
+      expect(cursor).toMatch(/^\d{2}:\d+\.\d+$/);
+      expect(await data.checkinsUnchanged(cursor)).toBe(true);
+      return cursor;
+    };
+    let cursor = await settled();
+    await data.patchCheckin({ action: "mark", id: "02", step: "lunch", value: true }, actor("other"));
+    expect(await data.checkinsUnchanged(cursor)).toBe(false);
+    cursor = await settled();
+    // A repeated mark writes nothing, so the cursor still holds.
+    await data.patchCheckin({ action: "mark", id: "02", step: "lunch", value: true }, actor("third"));
+    expect(await data.checkinsUnchanged(cursor)).toBe(true);
+    const added = await data.addCheckin({ name: "Added Person", tee: null, requestId: id(1) }, actor("other"));
+    expect(await data.checkinsUnchanged(cursor)).toBe(false);
+    cursor = await settled();
+    expect(added.kind === "ok" && (await data.removeCheckin(added.person.id, actor("other"))).kind).toBe("removed");
+    expect(await data.checkinsUnchanged(cursor)).toBe(false);
+    expect(await data.checkinsUnchanged("nonsense")).toBe(false);
   }, 60_000);
 
   it("signs in a burst of devices, and holds the failure limit under contention", async () => {
@@ -91,6 +117,8 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
       body: JSON.stringify({ email: "desk@example.test", password }),
     }))).status;
     expect(await Promise.all(Array.from({ length: 8 }, () => login("invented-for-tests")))).toEqual(Array(8).fill(200));
+    const slots = async () => (await adminDb.collection("_rate_limits_finals_gate").get()).docs.map((doc) => doc.data().timestamps.length);
+    expect(await slots()).toEqual([0, 0]);
     const guesses: number[] = [];
     for (let round = 0; round < 3; round++) guesses.push(...await Promise.all(Array.from({ length: 6 }, () => login("wrong-password"))));
     expect(guesses.filter((status) => status === 401).length).toBeLessThanOrEqual(10);

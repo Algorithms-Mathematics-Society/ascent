@@ -63,7 +63,8 @@ export async function POST(request: NextRequest) {
     if (!(await loginMatches(email, password, gate))) {
       return fail("That email or password is not right.", 401);
     }
-    await releaseSlidingWindows(adminDb, windows).catch((error) => {
+    const release = () => releaseSlidingWindows(adminDb, windows);
+    await release().catch(release).catch((error) => {
       console.error("finals_sign_in_release_failed", { error });
     });
 

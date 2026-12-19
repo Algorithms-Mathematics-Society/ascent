@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { isCheckinId, parseCheckinAdd, parseCheckinPatch } from "@/lib/finalistCheckin";
 import {
   addCheckin,
+  checkinsUnchanged,
   getFinalistCheckins,
   patchCheckin,
   removeCheckin,
@@ -47,9 +48,10 @@ export async function GET(request: NextRequest) {
   try {
     const actor = await actorOf(request);
     if (!actor) return fail("Your session has ended. Sign in again.", 401);
+    const quiet = await checkinsUnchanged(request.nextUrl.searchParams.get("cursor"));
     return noStoreJson({
       success: true,
-      people: await getFinalistCheckins(),
+      ...(quiet ? { unchanged: true } : await getFinalistCheckins()),
       viewer: { email: actor.email, via: actor.via },
       loadedAt: new Date().toISOString(),
     });

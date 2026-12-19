@@ -27,6 +27,10 @@ describe("check-in input", () => {
   ])("rejects %j", (body) => {
     expect(parseCheckinPatch(body).ok).toBe(false);
   });
+  it("takes tee and name separately", () => {
+    expect(parseCheckinPatch({ action: "details", id: "01", tee: null })).toEqual({ ok: true, value: { action: "details", id: "01", tee: null } });
+    expect(parseCheckinPatch({ action: "details", id: "01", name: "Asha" })).toEqual({ ok: true, value: { action: "details", id: "01", name: "Asha" } });
+  });
   it("cleans names and bounds them", () => {
     expect(cleanPersonName("  Asha \n  Example ")).toBe("Asha Example");
     expect(cleanPersonName("x".repeat(81))).toBeNull();

@@ -32,3 +32,10 @@ next-env.d.ts
 
 # Private participant data (names, emails, certificates); never commit.
 finals-email/
+
+# Issued tickets and previews hold personal data.
+finals-tickets/
+ticket-previews/
+
+# Local personal data: rosters, recipient lists.
+.local/

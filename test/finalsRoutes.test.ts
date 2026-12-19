@@ -85,6 +85,8 @@ import { createGate, FINALS_SESSION_COOKIE, parseGate, signSession, verifySessio
 import { DELETE, GET, PATCH, POST } from "../src/app/api/admin-finals/route";
 import { DELETE as lock, POST as signIn } from "../src/app/api/admin-finals/session/route";
 import { PATCH as adminTags } from "../src/app/api/admin/registrations/[id]/operations/route";
+import { POST as scan } from "../src/app/api/admin-finals/scan/route";
+import { signTicket } from "../src/lib/tickets/secret";
 
 const EMAIL = "desk@example.test";
 const PASSWORD = "invented-for-tests";
@@ -100,7 +102,7 @@ function request(method: string, body?: unknown, options: Options = {}, path = "
 }
 const login = (email: string, password: string, headers: Record<string, string> = {}) =>
   signIn(request("POST", { email, password }, { cookie: "", headers }, "/api/admin-finals/session"));
-const mark = (value: boolean, options?: Options, id = "01") => PATCH(request("PATCH", { action: "mark", id, step: "lunch", value }, options));
+const mark = (value: boolean, options?: Options, id = "01") => PATCH(request("PATCH", { action: "mark", id, step: "goodies", value }, options));
 const history = (id: string) => [...state.docs].filter(([path]) => path.startsWith(`finalist_checkins/${id}/history/`)).map(([, data]) => data);
 const limiter = () => Object.fromEntries([...state.docs].filter(([path]) => path.startsWith("_rate_limits_finals_gate/")).map(([path, data]) => [path.split("/")[1] === "all" ? "all" : "ip", (data.timestamps as number[]).length]));
 
@@ -148,7 +150,7 @@ describe("roster route access", () => {
     expect((await mark(true, { body: JSON.stringify({ pad: "x".repeat(5_000) }) })).status).toBe(422);
     expect((await mark(true, { body: "[]" })).status).toBe(422);
     expect((await mark(true, {}, "1")).status).toBe(422);
-    expect((await POST(request("POST", { name: "Asha Example", tee: null }))).status).toBe(422);
+    expect((await POST(request("POST", { name: "Asha Example", role: "attendee", tee: null }))).status).toBe(422);
     expect((await DELETE(request("DELETE", { id: 1 }))).status).toBe(422);
   });
   it("reports an outage as 503, never as a sign-out", async () => {
@@ -175,7 +177,7 @@ describe("polling cursor", () => {
     await mark(true, {}, "02");
     const changed = await poll(cursor);
     expect(changed.unchanged).toBeUndefined();
-    expect(changed.people[1].marks.lunch).toBeTruthy();
+    expect(changed.people[1].marks.goodies).toBeTruthy();
   });
   it.each(["", "nonsense", "01:1000", "01:1000.5x", "99:1.1"])("reads everything for the cursor %j", async (cursor) => {
     await mark(true);
@@ -186,7 +188,7 @@ describe("polling cursor", () => {
 describe("marks and people", () => {
   it("sets rather than toggles, and keeps the first mark", async () => {
     const first = await (await mark(true)).json();
-    expect(first.person.marks.lunch.by).toBe(EMAIL);
+    expect(first.person.marks.goodies.by).toBe(EMAIL);
     const stored = structuredClone(state.docs.get("finalist_checkins/01"));
     state.verifySessionCookie.mockResolvedValue({ uid: "admin-1", email: "admin@example.test", ascent_admin: true });
     expect((await mark(true, { cookie: `${ADMIN_SESSION_COOKIE}=admin` })).status).toBe(200);
@@ -195,7 +197,7 @@ describe("marks and people", () => {
     expect((await (await mark(false)).json()).person.marks).toEqual({});
     expect((await mark(false)).status).toBe(200);
     expect(history("01")).toHaveLength(2);
-    expect(history("01")[0]).toMatchObject({ action: "mark", step: "lunch", value: true, by: EMAIL, actor_sid: verifySession(cookie, gate)!.sid });
+    expect(history("01")[0]).toMatchObject({ action: "mark", step: "goodies", value: true, by: EMAIL, actor_sid: verifySession(cookie, gate)!.sid });
     expect(history("01")[1]).toMatchObject({ value: false, old: { by: EMAIL } });
   });
   it("answers 404 for an unknown person", async () => {
@@ -209,7 +211,7 @@ describe("marks and people", () => {
     expect(state.docs.get("finalist_checkins/01")!.name).toBe("Person 1");
   });
   it("adds once per request, and removes only unmarked people added on the day", async () => {
-    const body = { name: "Asha Example", tee: "S", requestId: "r".repeat(32) };
+    const body = { name: "Asha Example", role: "attendee", tee: "S", requestId: "r".repeat(32) };
     const [first, second] = await Promise.all([POST(request("POST", body)), POST(request("POST", body))]);
     expect((await first.json()).person).toMatchObject({ id: "03", added: true });
     expect((await second.json()).person.id).toBe("03");
@@ -227,7 +229,7 @@ describe("marks and people", () => {
   });
   it("caps the list at 60 and does not add to an empty one", async () => {
     for (let number = 3; number <= 60; number++) state.docs.set(`finalist_checkins/${String(number).padStart(2, "0")}`, { number, name: `Person ${number}`, marks: {} });
-    const add = () => POST(request("POST", { name: "Asha Example", tee: null, requestId: "q".repeat(32) }));
+    const add = () => POST(request("POST", { name: "Asha Example", role: "attendee", tee: null, requestId: "q".repeat(32) }));
     expect((await add()).status).toBe(409);
     for (const path of [...state.docs.keys()]) if (path.startsWith("finalist_checkins/")) state.docs.delete(path);
     expect((await add()).status).toBe(409);
@@ -355,7 +357,7 @@ describe("separation from the admin area", () => {
   it("accepts an existing admin session without the finals login", async () => {
     state.verifySessionCookie.mockResolvedValue({ uid: "admin-1", email: "admin@example.test", ascent_admin: true, ascent_admin_role: "reviewer" });
     const response = await mark(true, { cookie: `${ADMIN_SESSION_COOKIE}=admin` });
-    expect((await response.json()).person.marks.lunch.by).toBe("admin@example.test");
+    expect((await response.json()).person.marks.goodies.by).toBe("admin@example.test");
     expect(history("01")[0]).toMatchObject({ via: "admin", actor_uid: "admin-1", actor_sid: null });
     expect((await mark(true, { cookie: `${ADMIN_SESSION_COOKIE}=admin`, headers: { origin: "https://evil.test" } })).status).toBe(403);
   });
@@ -369,5 +371,65 @@ describe("separation from the admin area", () => {
       );
       expect(response.status).toBe(401);
     }
+  });
+});
+
+describe("scanning a ticket at the door", () => {
+  const scanCode = (code: unknown, options?: Options) =>
+    scan(request("POST", { code }, options, "/api/admin-finals/scan"));
+
+  it("marks arrived and goodies together, from one scan", async () => {
+    const response = await scanCode(await signTicket("01"));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.person).toMatchObject({ id: "01", name: "Person 1" });
+    expect(body.applied.sort()).toEqual(["arrived", "goodies"]);
+    expect(Object.keys(body.person.marks).sort()).toEqual(["arrived", "goodies"]);
+    expect(body.person.marks.goodies.by).toBe(EMAIL);
+    expect(history("01")[0]).toMatchObject({ action: "scan", by: EMAIL });
+  });
+
+  it("says a second scan changed nothing, so nobody gets two goodie bags", async () => {
+    const code = await signTicket("01");
+    await scanCode(code);
+    state.clock += 60;
+    const body = await (await scanCode(code)).json();
+    expect(body.success).toBe(true);
+    expect(body.applied).toEqual([]);
+    // The first scan's time survives: a repeat is not a re-mark. Read from the
+    // stored document, because the fake timestamps here do not serialise.
+    expect(state.docs.get("finalist_checkins/01")!.marks).toMatchObject({
+      arrived: { at: { seconds: 1_000 }, by: EMAIL },
+    });
+    expect(history("01")).toHaveLength(1);
+  });
+
+  it("finishes what a half-done check-in left, without disturbing the rest", async () => {
+    await mark(true, undefined, "01");
+    const body = await (await scanCode(await signTicket("01"))).json();
+    expect(body.applied).toEqual(["arrived"]);
+    expect(Object.keys(body.person.marks).sort()).toEqual(["arrived", "goodies"]);
+  });
+
+  it("refuses a code we never issued, and marks nobody", async () => {
+    const real = await signTicket("01");
+    // Same shape, same person, one character of the signature changed.
+    const forged = real.slice(0, -1) + (real.endsWith("A") ? "B" : "A");
+    expect((await scanCode(forged)).status).toBe(422);
+    expect((await scanCode("A26-01-AAAAAAAAAA")).status).toBe(422);
+    expect((await scanCode("not a ticket")).status).toBe(422);
+    expect((await scanCode(null)).status).toBe(422);
+    expect(state.docs.get("finalist_checkins/01")!.marks).toEqual({});
+  });
+
+  it("answers 404 for a ticket signed for someone not on the list", async () => {
+    expect((await scanCode(await signTicket("09"))).status).toBe(404);
+  });
+
+  it("needs a session, and refuses a cross-site post", async () => {
+    const code = await signTicket("01");
+    expect((await scanCode(code, { cookie: "" })).status).toBe(401);
+    expect((await scanCode(code, { headers: { "x-ascent-finals": null } })).status).toBe(403);
+    expect(state.docs.get("finalist_checkins/01")!.marks).toEqual({});
   });
 });

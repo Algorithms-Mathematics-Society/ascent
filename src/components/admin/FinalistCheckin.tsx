@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import TicketScanner from "@/components/admin/TicketScanner";
 import FinalsSignIn, { FINALS_SESSION_API } from "@/components/admin/FinalsSignIn";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   CHECKIN_NAME_MAX,
+  type CheckinRole,
   CHECKIN_STEP_LABEL,
+  CHECKIN_ROLES,
+  CHECKIN_ROLE_LABEL,
   CHECKIN_STEPS,
   istTime,
   stepCounts,
@@ -27,7 +31,11 @@ import {
 } from "@/lib/finalistCheckinClient";
 
 /** One column template for the header and every row. Below `md` a person is a block. */
-const COLUMNS = "grid grid-cols-5 gap-x-1 md:grid-cols-[2.25rem_minmax(0,1fr)_4.5rem_repeat(5,5.25rem)] md:gap-x-0";
+// Two step columns, matching CHECKIN_STEPS. Tailwind needs the class names
+// whole, so the count cannot be interpolated -- changing the steps means
+// changing the 2s here too.
+const COLUMNS =
+  "grid grid-cols-2 gap-x-1 md:grid-cols-[2.25rem_minmax(0,1fr)_4.5rem_repeat(2,5.25rem)] md:gap-x-0";
 const STEP_HEADING = "font-mono text-[0.625rem] font-semibold uppercase tracking-tight sm:text-[0.6875rem] sm:tracking-[0.06em]";
 const SMALL_BUTTON = "min-h-11 px-3 text-sm font-semibold underline underline-offset-4";
 
@@ -95,8 +103,18 @@ function SheetTitle() {
   );
 }
 
-export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
+export function CheckinSheet({
+  roster,
+  // The scanner opens first: on the day this page is a door tool, and the
+  // sheet is what you fall back to when a ticket will not read. Overridable so
+  // a test can render the list without driving the tabs.
+  initialTab = "scan",
+}: {
+  roster: CheckinRoster;
+  initialTab?: "scan" | "list";
+}) {
   const [store] = useState(() => new CheckinStore(roster));
+  const [tab, setTab] = useState<"scan" | "list">(initialTab);
   const view = useSyncExternalStore(store.subscribe, store.getView, store.getView);
   const counts = stepCounts(view.confirmed);
   const total = view.confirmed.length;
@@ -171,7 +189,31 @@ export function CheckinSheet({ roster }: { roster: CheckinRoster }) {
           </p>
         </div>
 
-        {total === 0 ? (
+        <div role="tablist" aria-label="Check-in view" className="mt-7 flex gap-2">
+          {(["scan", "list"] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              aria-selected={tab === name}
+              onClick={() => setTab(name)}
+              className={cn(
+                "min-h-12 flex-1 rounded-lg border-2 text-base font-semibold",
+                tab === name
+                  ? "border-ascent-ink bg-ascent-ink text-ascent-on-brand"
+                  : "border-ascent-border-strong text-ascent-ink",
+              )}
+            >
+              {name === "scan" ? "Scan tickets" : "Full list"}
+            </button>
+          ))}
+        </div>
+
+        {tab === "scan" ? (
+          <div className="mt-2">
+            <TicketScanner />
+          </div>
+        ) : total === 0 ? (
           <p className="mt-10 border-t-2 border-ascent-ink pt-6 font-display text-xl">
             The finalist list has not been loaded yet. It will appear here by itself once it is.
           </p>
@@ -327,10 +369,17 @@ function PersonRow({
       )}
     >
       <div className={cn(COLUMNS, "items-center")}>
-        <div className="col-span-5 flex min-w-0 items-center gap-3 md:contents">
+        <div className="col-span-2 flex min-w-0 items-center gap-3 md:contents">
           <span className="font-mono text-xs text-ascent-muted">{person.id}</span>
           <div className="min-w-0 flex-1 font-display text-xl font-medium leading-tight md:py-1">
             <span className="break-words">{person.name}</span>
+            {/* Attendees are the exception on this list, so only they are
+                labelled: tagging all thirty finalists would be noise. */}
+            {person.role === "attendee" ? (
+              <span className="ml-2 whitespace-nowrap rounded bg-ascent-surface-strong px-1.5 py-0.5 align-middle font-sans text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-ascent-muted">
+                {CHECKIN_ROLE_LABEL.attendee}
+              </span>
+            ) : null}
             {person.tentative ? <em className="ml-2 text-base font-normal text-ascent-gold-ink">tentative</em> : null}
             {removing ? <em className="ml-2 text-base font-normal">removing, not saved yet</em> : null}
             {person.added && !removing ? (
@@ -569,13 +618,16 @@ function EditPerson({
 
 function AddPerson({ store }: { store: CheckinStore }) {
   const [name, setName] = useState("");
+  const [role, setRole] = useState<CheckinRole>("attendee");
   const [tee, setTee] = useState<TeeSize | null>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
-    store.add(name.trim(), tee);
+    store.add(name.trim(), role, tee);
     setName("");
+    // Someone turning up unlisted on the day is almost always an attendee, and
+    // the next one usually is too, so the choice stays where it was left.
     setTee(null);
   }
 
@@ -593,6 +645,7 @@ function AddPerson({ store }: { store: CheckinStore }) {
           maxLength={CHECKIN_NAME_MAX}
           onChange={(event) => setName(event.target.value)}
         />
+        <RoleSelect label="Role of the new person" value={role} onChange={setRole} />
         <span aria-hidden="true" className="text-sm text-ascent-muted">
           Tee
         </span>
@@ -602,5 +655,30 @@ function AddPerson({ store }: { store: CheckinStore }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+function RoleSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: CheckinRole;
+  onChange: (role: CheckinRole) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value as CheckinRole)}
+      className="ascent-field-control ascent-input min-h-11 border-ascent-border-strong text-base"
+    >
+      {CHECKIN_ROLES.map((role) => (
+        <option key={role} value={role}>
+          {CHECKIN_ROLE_LABEL[role]}
+        </option>
+      ))}
+    </select>
   );
 }

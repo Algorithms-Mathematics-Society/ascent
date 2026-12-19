@@ -43,17 +43,17 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
   it("keeps concurrent marks of different steps, and one record for the same step", async () => {
     const { adminDb, data, sync } = await load();
     await sync(true);
-    const steps = ["arrived", "breakfast", "lunch", "dinner", "goodies"] as const;
-    await Promise.all([...steps, "lunch" as const, "lunch" as const].map((step, index) =>
+    const steps = ["arrived", "goodies"] as const;
+    await Promise.all([...steps, "goodies" as const, "arrived" as const].map((step, index) =>
       data.patchCheckin({ action: "mark", id: "01", step, value: true }, actor(`device-${index}`))));
     const { people: [first] } = await data.getFinalistCheckins();
     expect(Object.keys(first.marks).sort()).toEqual([...steps].sort());
-    expect(first.marks.lunch).toEqual({ at: expect.stringMatching(/^\d{4}-.*Z$/), by: "desk@example.test" });
+    expect(first.marks.goodies).toEqual({ at: expect.stringMatching(/^\d{4}-.*Z$/), by: "desk@example.test" });
     const history = adminDb.collection("finalist_checkins").doc("01").collection("history");
     expect((await history.get()).size).toBe(5);
-    const cleared = await data.patchCheckin({ action: "mark", id: "01", step: "lunch", value: false }, actor("device-9"));
+    const cleared = await data.patchCheckin({ action: "mark", id: "01", step: "goodies", value: false }, actor("device-9"));
     expect(cleared).toMatchObject({ kind: "ok", person: { marks: { arrived: {}, goodies: {} } } });
-    expect(cleared.kind === "ok" && "lunch" in cleared.person.marks).toBe(false);
+    expect(cleared.kind === "ok" && "goodies" in cleared.person.marks).toBe(false);
     expect((await history.get()).size).toBe(6);
   }, 60_000);
 
@@ -61,7 +61,7 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
     const { data, sync } = await load();
     await sync(true);
     const results = await Promise.all([0, 1, 2, 3, 0, 1].map((index) =>
-      data.addCheckin({ name: `Added ${index}`, tee: null, requestId: id(index) }, actor("device"))));
+      data.addCheckin({ name: `Added ${index}`, role: "attendee", tee: null, requestId: id(index) }, actor("device"))));
     const numbers = results.map((result) => (result.kind === "ok" ? result.person.number : null));
     expect(numbers[4]).toBe(numbers[0]); expect(numbers[5]).toBe(numbers[1]);
     expect([...new Set(numbers)].sort()).toEqual([4, 5, 6, 7]);
@@ -75,7 +75,7 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
     expect(await sync(true)).toMatchObject({ created: ["01", "02", "03"], kept: [] });
     await data.patchCheckin({ action: "mark", id: "01", step: "arrived", value: true }, actor("device"));
     await data.patchCheckin({ action: "details", id: "01", tee: "XL" }, actor("device"));
-    await data.addCheckin({ name: "Added Person", tee: "S", requestId: id(1) }, actor("device"));
+    await data.addCheckin({ name: "Added Person", role: "attendee", tee: "S", requestId: id(1) }, actor("device"));
     const { people: before } = await data.getFinalistCheckins();
     expect(await sync(true)).toEqual({ created: [], kept: ["01", "02", "03"], missing: [], differing: [{ id: "01", fields: ["tee"] }], addedOnTheDay: 1 });
     expect((await data.getFinalistCheckins()).people).toEqual(before);
@@ -93,13 +93,13 @@ describe.each(["firebase-admin", "@google-cloud/firestore"])("check-in on %s", (
       return cursor;
     };
     let cursor = await settled();
-    await data.patchCheckin({ action: "mark", id: "02", step: "lunch", value: true }, actor("other"));
+    await data.patchCheckin({ action: "mark", id: "02", step: "goodies", value: true }, actor("other"));
     expect(await data.checkinsUnchanged(cursor)).toBe(false);
     cursor = await settled();
     // A repeated mark writes nothing, so the cursor still holds.
-    await data.patchCheckin({ action: "mark", id: "02", step: "lunch", value: true }, actor("third"));
+    await data.patchCheckin({ action: "mark", id: "02", step: "goodies", value: true }, actor("third"));
     expect(await data.checkinsUnchanged(cursor)).toBe(true);
-    const added = await data.addCheckin({ name: "Added Person", tee: null, requestId: id(1) }, actor("other"));
+    const added = await data.addCheckin({ name: "Added Person", role: "attendee", tee: null, requestId: id(1) }, actor("other"));
     expect(await data.checkinsUnchanged(cursor)).toBe(false);
     cursor = await settled();
     expect(added.kind === "ok" && (await data.removeCheckin(added.person.id, actor("other"))).kind).toBe("removed");

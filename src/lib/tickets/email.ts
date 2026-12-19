@@ -16,6 +16,7 @@ export function ticketEmail(
   const role = CHECKIN_ROLE_LABEL[person.role];
   const first = person.name.trim().split(/\s+/)[0] || person.name;
   const where = event.venue ? `${event.venue}, ` : "";
+  const when = event.time ? `${event.date}, ${event.time}` : event.date;
   const subject = `Your ticket · ${event.title}`;
 
   const text = `Hi ${first},
@@ -25,7 +26,7 @@ Your ticket for ${event.title} is attached, as a PDF.
     NAME     ${person.name}
     ADMITS   ${role}
     TICKET   No. ${person.id}
-    WHEN     ${event.date}, ${event.time}
+    WHEN     ${when}
 ${event.venue ? `    WHERE    ${event.venue}\n` : ""}
 Bring it on your phone or printed - either scans. We read the QR code at the
 door, which checks you in and hands you your goodies in one go, so please have
@@ -63,7 +64,7 @@ Algorithms & Mathematics Society
 ${row("NAME", person.name)}
 ${row("ADMITS", role)}
 ${row("TICKET", `No. ${person.id}`)}
-${row("WHEN", `${event.date}, ${event.time}`)}
+${row("WHEN", when)}
 ${event.venue ? row("WHERE", event.venue, true) : ""}
 </td></tr></table>
 </td></tr>

@@ -7,7 +7,7 @@ import { CheckinStore, FULL_READ_MS, IDLE_POLL_MS, markKey, POLL_MS, storedUnsav
 const loadedAt = "2026-12-20T03:30:00.000Z";
 const saved = { at: loadedAt, by: "team@example.test" };
 const person = (number: number, marks: CheckinPerson["marks"] = {}, extra: Partial<CheckinPerson> = {}): CheckinPerson => ({
-  id: String(number).padStart(2, "0"), number, name: `Person ${number}`, tee: "M", tentative: false, added: false, marks, ...extra,
+  id: String(number).padStart(2, "0"), number, name: `Person ${number}`, role: "finalist", tee: "M", tentative: false, added: false, marks, ...extra,
 });
 
 type Call = { method: string; url: string; headers: Record<string, string>; body: Record<string, unknown>; reply: (status: number, body?: unknown) => void; fail: () => void };
@@ -47,25 +47,25 @@ afterEach(() => { store.stop(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("ticking", () => {
   it("shows the tick as saving, sends a set, and only then counts it as saved", async () => {
-    store.setMark("01", "lunch", true);
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "saving" });
-    expect(store.getView().confirmed[0].marks.lunch).toBeUndefined();
-    expect(calls[0]).toMatchObject({ method: "PATCH", url: "/api/admin-finals", headers: { "X-Ascent-Finals": "1", "Content-Type": "application/json" }, body: { action: "mark", id: "01", step: "lunch", value: true } });
-    calls[0].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    store.setMark("01", "goodies", true);
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "saving" });
+    expect(store.getView().confirmed[0].marks.goodies).toBeUndefined();
+    expect(calls[0]).toMatchObject({ method: "PATCH", url: "/api/admin-finals", headers: { "X-Ascent-Finals": "1", "Content-Type": "application/json" }, body: { action: "mark", id: "01", step: "goodies", value: true } });
+    calls[0].reply(200, { success: true, person: person(1, { goodies: saved }) });
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "saved" });
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "saved" });
     expect(store.getView()).toMatchObject({ unsaved: 0, problems: [] });
   });
 
   it("sends rapid ticks one at a time, in order, with no token requests", async () => {
     store.setMark("01", "arrived", true);
-    store.setMark("01", "breakfast", true);
+    store.setMark("01", "arrived", true);
     store.setMark("02", "arrived", true);
     expect(calls).toHaveLength(1);
     calls[0].reply(200, { success: true, person: person(1, { arrived: saved }) });
     await flush();
     expect(calls).toHaveLength(2);
-    calls[1].reply(200, { success: true, person: person(1, { arrived: saved, breakfast: saved }) });
+    calls[1].reply(200, { success: true, person: person(1, { arrived: saved, goodies: saved }) });
     await flush();
     calls[2].reply(200, { success: true, person: person(2, { arrived: saved }) });
     await flush();
@@ -75,22 +75,22 @@ describe("ticking", () => {
   });
 
   it("delivers a correction made while the first save is still on its way", async () => {
-    store.setMark("01", "lunch", true);
-    store.setMark("01", "lunch", false);
-    calls[0].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    store.setMark("01", "goodies", true);
+    store.setMark("01", "goodies", false);
+    calls[0].reply(200, { success: true, person: person(1, { goodies: saved }) });
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: false, state: "saving" });
+    expect(cell("01", "goodies")).toEqual({ checked: false, state: "saving" });
     expect(calls[1].body).toMatchObject({ value: false });
     calls[1].reply(200, { success: true, person: person(1) });
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: false, state: "saved" });
+    expect(cell("01", "goodies")).toEqual({ checked: false, state: "saved" });
   });
 
   it("still sends a correction after a save whose answer was lost", async () => {
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     calls[0].fail();
     await flush();
-    store.setMark("01", "lunch", false);
+    store.setMark("01", "goodies", false);
     expect(store.getView().unsaved).toBe(1);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(sent("PATCH")[1].body).toMatchObject({ value: false });
@@ -100,26 +100,26 @@ describe("ticking", () => {
 describe("failures", () => {
   it.each(["network", "timeout", "500", "wifi sign-in page"])("keeps a tick visibly unsaved after %s and retries it", async (failure) => {
     store.hide();
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     if (failure === "network") calls[0].fail();
     if (failure === "500") calls[0].reply(500);
     if (failure === "wifi sign-in page") calls[0].reply(200, "<html>Welcome to the wifi</html>");
     if (failure === "timeout") await vi.advanceTimersByTimeAsync(10_000);
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "unsaved" });
-    expect(store.getView().confirmed[0].marks.lunch).toBeUndefined();
-    expect(store.getView().problems).toMatchObject([{ label: "Lunch for Person 1", canDiscard: false }]);
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "unsaved" });
+    expect(store.getView().confirmed[0].marks.goodies).toBeUndefined();
+    expect(store.getView().problems).toMatchObject([{ label: "Goodies for Person 1", canDiscard: false }]);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(calls).toHaveLength(2);
-    calls[1].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    calls[1].reply(200, { success: true, person: person(1, { goodies: saved }) });
     await flush();
     expect(store.getView()).toMatchObject({ unsaved: 0, problems: [] });
   });
 
   it("retries at once on request, and lets other changes pass a failing one", async () => {
     store.hide();
-    store.setMark("01", "lunch", true);
-    store.setMark("02", "lunch", true);
+    store.setMark("01", "goodies", true);
+    store.setMark("02", "goodies", true);
     calls[0].reply(500);
     await flush();
     store.retryNow();
@@ -128,23 +128,23 @@ describe("failures", () => {
 
   it.each([403, 404, 409, 422])("does not loop on a %i, and offers retry or discard", async (status) => {
     store.hide();
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     calls[0].reply(status, { success: false, error: "Refused." });
     await flush();
     sent("GET")[0].reply(200, roster(person(1), person(2)));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sent("PATCH")).toHaveLength(1);
-    expect(store.getView().problems).toEqual([{ key: markKey("01", "lunch"), label: "Lunch for Person 1", error: "Refused.", canDiscard: true }]);
+    expect(store.getView().problems).toEqual([{ key: markKey("01", "goodies"), label: "Goodies for Person 1", error: "Refused.", canDiscard: true }]);
     store.retryNow();
     expect(sent("PATCH")).toHaveLength(2);
     sent("PATCH")[1].reply(status, { success: false, error: "Refused." });
     await flush();
-    store.discard(markKey("01", "lunch"));
-    expect(cell("01", "lunch")).toEqual({ checked: false, state: "saved" });
+    store.discard(markKey("01", "goodies"));
+    expect(cell("01", "goodies")).toEqual({ checked: false, state: "saved" });
   });
 
   it("repeats a lost add with the same identifier", async () => {
-    store.add("New Person", "L");
+    store.add("New Person", "attendee", "L");
     calls[0].fail();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(sent("POST")).toHaveLength(2);
@@ -171,33 +171,33 @@ describe("polling", () => {
     void store.poll();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(sent("GET")).toHaveLength(1);
-    calls[0].reply(200, roster(person(1, { dinner: saved }), person(2)));
+    calls[0].reply(200, roster(person(1, { goodies: saved }), person(2)));
     await flush();
-    expect(cell("01", "dinner").checked).toBe(true);
+    expect(cell("01", "goodies").checked).toBe(true);
     expect(store.getView()).toMatchObject({ connection: "live", updatedAt: "2026-12-20T04:30:00.000Z" });
   });
 
   it("never clobbers a pending or failed tick", async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS);
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     sent("GET")[0].reply(200, roster(person(1), person(2)));
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "saving" });
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "saving" });
     sent("PATCH")[0].reply(403);
     await flush();
     sent("GET")[1].reply(200, roster(person(1), person(2)));
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "unsaved" });
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "unsaved" });
   });
 
   it("drops an answer that started before a save finished", async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS);
-    store.setMark("01", "lunch", true);
-    sent("PATCH")[0].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    store.setMark("01", "goodies", true);
+    sent("PATCH")[0].reply(200, { success: true, person: person(1, { goodies: saved }) });
     await flush();
     sent("GET")[0].reply(200, roster(person(1), person(2)));
     await flush();
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "saved" });
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "saved" });
     expect(sent("GET")).toHaveLength(2);
     // Its own save changed the list, so the next poll asks for all of it.
     expect(sent("GET")[1].url).toBe("/api/admin-finals");
@@ -213,9 +213,9 @@ describe("polling", () => {
     expect(store.getView().people).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(calls[1].url).toBe(calls[0].url);
-    calls[1].reply(200, roster(person(1, { dinner: saved }), person(2)));
+    calls[1].reply(200, roster(person(1, { goodies: saved }), person(2)));
     await flush();
-    expect(cell("01", "dinner").checked).toBe(true);
+    expect(cell("01", "goodies").checked).toBe(true);
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(calls[2].url).toContain(encodeURIComponent("01:1766203300.5"));
   });
@@ -227,21 +227,21 @@ describe("polling", () => {
         await vi.advanceTimersByTimeAsync(1_000);
         for (const call of sent("GET")) if (!answered.has(call)) {
           answered.add(call);
-          call.reply(200, call.url.includes("cursor=") ? unchanged : roster(person(1, { dinner: saved }), person(2)));
+          call.reply(200, call.url.includes("cursor=") ? unchanged : roster(person(1, { goodies: saved }), person(2)));
         }
         await flush();
       }
     };
     await run(FULL_READ_MS - 1_000);
-    expect(cell("01", "dinner").checked).toBe(false);
+    expect(cell("01", "goodies").checked).toBe(false);
     await run(IDLE_POLL_MS + 1_000);
-    expect(cell("01", "dinner").checked).toBe(true);
+    expect(cell("01", "goodies").checked).toBe(true);
     expect(sent("GET").filter((call) => !call.url.includes("cursor="))).toHaveLength(1);
   });
 
   it("does not adopt the cursor of an answer it dropped", async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS);
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     sent("PATCH")[0].reply(403);
     await flush();
     sent("GET")[0].reply(200, unchanged);
@@ -258,7 +258,7 @@ describe("polling", () => {
     expect(sent("GET")).toHaveLength(quiet);
     await vi.advanceTimersByTimeAsync(1);
     expect(sent("GET")).toHaveLength(quiet + 1);
-    await answer(roster(person(1, { dinner: saved }), person(2)));
+    await answer(roster(person(1, { goodies: saved }), person(2)));
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(sent("GET")).toHaveLength(quiet + 2);
   });
@@ -282,20 +282,20 @@ describe("polling", () => {
 
 describe("ended session", () => {
   it("stops, lists what was not saved, and sends it after signing in", async () => {
-    store.setMark("01", "lunch", true);
-    store.setMark("02", "dinner", true);
+    store.setMark("01", "goodies", true);
+    store.setMark("02", "goodies", true);
     calls[0].reply(401);
     await flush();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls).toHaveLength(1);
     expect(store.getView()).toMatchObject({ expired: true, unsaved: 2 });
-    expect(store.getView().problems.map((problem) => problem.label)).toEqual(["Lunch for Person 1", "Dinner for Person 2"]);
+    expect(store.getView().problems.map((problem) => problem.label)).toEqual(["Goodies for Person 1", "Goodies for Person 2"]);
     store.resume();
     expect(store.getView().expired).toBe(false);
-    expect(sent("PATCH")[1].body).toMatchObject({ id: "01", step: "lunch", value: true });
-    sent("PATCH")[1].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    expect(sent("PATCH")[1].body).toMatchObject({ id: "01", step: "goodies", value: true });
+    sent("PATCH")[1].reply(200, { success: true, person: person(1, { goodies: saved }) });
     await flush();
-    sent("PATCH")[2].reply(200, { success: true, person: person(2, { dinner: saved }) });
+    sent("PATCH")[2].reply(200, { success: true, person: person(2, { goodies: saved }) });
     await flush();
     expect(store.getView()).toMatchObject({ expired: false, unsaved: 0 });
   });
@@ -314,8 +314,8 @@ describe("ended session", () => {
 
 describe("changes that are not saved yet", () => {
   it("survive a reload of the tab and are sent again", async () => {
-    store.setMark("01", "lunch", true);
-    store.add("New Person", "L");
+    store.setMark("01", "goodies", true);
+    store.add("New Person", "attendee", "L");
     calls[0].fail();
     await flush();
     const { requestId } = JSON.parse([...storage.values()][0])[0].change;
@@ -328,43 +328,43 @@ describe("changes that are not saved yet", () => {
     store.start(); store.stop(); store.start(); // strict mode
     expect(store.getView().unsaved).toBe(2);
     expect(store.getView().problems).toHaveLength(2);
-    expect(cell("01", "lunch")).toEqual({ checked: true, state: "unsaved" });
+    expect(cell("01", "goodies")).toEqual({ checked: true, state: "unsaved" });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ method: "POST", body: { requestId, name: "New Person" } });
     calls[0].reply(200, { success: true, person: person(3, {}, { added: true }) });
     await flush();
-    expect(calls[1].body).toMatchObject({ id: "01", step: "lunch", value: true });
-    calls[1].reply(200, { success: true, person: person(1, { lunch: saved }) });
+    expect(calls[1].body).toMatchObject({ id: "01", step: "goodies", value: true });
+    calls[1].reply(200, { success: true, person: person(1, { goodies: saved }) });
     await flush();
     expect(store.getView().unsaved).toBe(0);
     expect(storage.size).toBe(0);
   });
 
   it("are dropped after six hours, and broken storage is harmless", () => {
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     vi.setSystemTime(Date.now() + 6 * 3600_000);
     expect(storedUnsavedCount()).toBe(0);
     storage.set([...storage.keys()][0], "{nonsense");
     expect(storedUnsavedCount()).toBe(0);
     vi.stubGlobal("sessionStorage", undefined);
-    store.setMark("02", "lunch", true);
+    store.setMark("02", "goodies", true);
     expect(store.getView().unsaved).toBe(2);
   });
 
   it("all show as unsaved while offline, including ones not tried yet", async () => {
     store.hide();
-    store.setMark("01", "lunch", true);
-    store.setMark("02", "lunch", true);
+    store.setMark("01", "arrived", true);
+    store.setMark("01", "goodies", true);
     calls[0].fail();
     await flush();
-    store.setMark("02", "dinner", true);
+    store.setMark("02", "goodies", true);
     expect(store.getView().unsaved).toBe(3);
     expect(store.getView().problems.map((problem) => problem.error)).toEqual(Array(3).fill("No connection."));
-    for (const [id, step] of [["01", "lunch"], ["02", "lunch"], ["02", "dinner"]] as const) expect(cell(id, step).state).toBe("unsaved");
+    for (const [id, step] of [["01", "arrived"], ["01", "goodies"], ["02", "goodies"]] as const) expect(cell(id, step).state).toBe("unsaved");
   });
 
   it("show a pending add and a pending removal at once", async () => {
-    store.add("New Person", null);
+    store.add("New Person", "attendee", null);
     store.remove("02");
     expect(store.getView().adding).toMatchObject([{ name: "New Person", refused: false }]);
     expect([...store.getView().removing]).toEqual(["02"]);
@@ -388,7 +388,7 @@ describe("changes that are not saved yet", () => {
 describe("late and passing refusals", () => {
   it("ignores a 401 from before the latest sign-in", async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS);
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     sent("PATCH")[0].reply(401);
     await flush();
     store.resume();
@@ -402,7 +402,7 @@ describe("late and passing refusals", () => {
 
   it("sends a change again when its 401 predates the sign-in", async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS);
-    store.setMark("01", "lunch", true);
+    store.setMark("01", "goodies", true);
     sent("GET")[0].reply(401);
     await flush();
     store.resume();
@@ -430,16 +430,16 @@ describe("late and passing refusals", () => {
 describe("markup", () => {
   const cursor = null;
   it("labels real checkboxes and says who marked them and when", () => {
-    const html = renderToStaticMarkup(<CheckinSheet roster={{ people: [person(1, { breakfast: saved }, { tentative: true, tee: null })], viewer, loadedAt, cursor }} />);
-    expect(html).toContain('role="checkbox" aria-checked="true" aria-label="Breakfast, Person 1"');
-    expect(html).toContain('role="checkbox" aria-checked="false" aria-label="Lunch, Person 1"');
+    const html = renderToStaticMarkup(<CheckinSheet initialTab="list" roster={{ people: [person(1, { arrived: saved }, { tentative: true, tee: null })], viewer, loadedAt, cursor }} />);
+    expect(html).toContain('role="checkbox" aria-checked="true" aria-label="Arrived, Person 1"');
+    expect(html).toContain('role="checkbox" aria-checked="false" aria-label="Goodies, Person 1"');
     expect(html).toContain("Marked by team@example.test at 09:00 IST");
     expect(html).toContain("tentative");
     expect(html).toContain("not given 1");
     expect(html).toContain("Live · updated 09:00");
   });
   it("explains an empty roster", () => {
-    const html = renderToStaticMarkup(<CheckinSheet roster={{ people: [], viewer, loadedAt, cursor }} />);
+    const html = renderToStaticMarkup(<CheckinSheet initialTab="list" roster={{ people: [], viewer, loadedAt, cursor }} />);
     expect(html).toContain("has not been loaded yet");
     expect(html).not.toContain("Add a person");
   });

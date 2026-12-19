@@ -5,7 +5,9 @@ import {
   CHECKIN_MAX_PEOPLE,
   CHECKIN_STEPS,
   checkinId,
+  parseRole,
   parseTee,
+  type CheckinStep,
   type CheckinAdd,
   type CheckinPatch,
   type CheckinPerson,
@@ -52,6 +54,7 @@ function serialise(id: string, data: Data): CheckinPerson {
     id,
     number: Number(data.number),
     name: String(data.name ?? ""),
+    role: parseRole(data.role),
     tee: parseTee(data.tee) ?? null,
     tentative: data.tentative === true,
     added: data.added === true,
@@ -164,12 +167,13 @@ export async function patchCheckin(input: CheckinPatch, actor: FinalsActor): Pro
     if (input.name !== undefined && data.added !== true) {
       return { kind: "refused", error: "Only the names of people added on the day can be edited." };
     }
-    const old = { tee: data.tee ?? null, name: data.name };
+    const old = { tee: data.tee ?? null, name: data.name, role: parseRole(data.role) };
     const next = {
       tee: input.tee === undefined ? old.tee : input.tee,
       name: input.name ?? old.name,
+      role: input.role ?? old.role,
     };
-    if (old.tee === next.tee && old.name === next.name) return null;
+    if (old.tee === next.tee && old.name === next.name && old.role === next.role) return null;
     transaction.update(ref, { ...next, updated_at: adminServerTimestamp() });
     transaction.create(historyRef, historyEntry(actor, { action: "details", old, new: next }));
     return null;
@@ -199,6 +203,7 @@ export async function addCheckin(input: CheckinAdd, actor: FinalsActor): Promise
       transaction.create(ref, {
         number,
         name: input.name,
+        role: input.role,
         tee: input.tee,
         tentative: false,
         added: true,
@@ -209,7 +214,10 @@ export async function addCheckin(input: CheckinAdd, actor: FinalsActor): Promise
       });
       transaction.create(
         ref.collection("history").doc(randomUUID()),
-        historyEntry(actor, { action: "add", new: { name: input.name, tee: input.tee } }),
+        historyEntry(actor, {
+          action: "add",
+          new: { name: input.name, role: input.role, tee: input.tee },
+        }),
       );
       return { id: ref.id };
     },
@@ -238,4 +246,43 @@ export async function removeCheckin(
     );
     return { kind: "removed" as const };
   });
+}
+
+export type ScanResult =
+  | { kind: "ok"; person: CheckinPerson; applied: CheckinStep[] }
+  | { kind: "not_found" };
+
+/**
+ * Checks someone in from their ticket: every step not already marked is marked
+ * in one transaction, so a scan can never leave a person arrived-but-no-goodies
+ * because a phone lost signal between two writes.
+ *
+ * `applied` is what this scan changed, which is empty when the ticket has been
+ * scanned before. That distinction is the whole point at the goodies table: the
+ * caller needs to tell "checked in just now" from "came back for a second bag",
+ * and the existing mark carries the time and the person who made it.
+ */
+export async function scanCheckin(id: string, actor: FinalsActor): Promise<ScanResult> {
+  const ref = collection().doc(id);
+  const outcome = await adminDb.runTransaction(async (transaction): Promise<CheckinStep[] | null> => {
+    const data = (await transaction.get(ref)).data();
+    if (!data || data.removed === true) return null;
+    const stored = storedMarks(data);
+    const applied = CHECKIN_STEPS.filter((step) => !stored[step]);
+    if (!applied.length) return [];
+    const marks = Object.fromEntries(
+      applied.map((step) => [`marks.${step}`, { at: adminServerTimestamp(), by: actor.email }]),
+    );
+    transaction.update(ref, { ...marks, updated_at: adminServerTimestamp() });
+    transaction.create(
+      ref.collection("history").doc(randomUUID()),
+      historyEntry(actor, { action: "scan", steps: applied }),
+    );
+    return [...applied];
+  });
+  if (outcome === null) return { kind: "not_found" };
+  const person = await freshPerson(id);
+  return person.kind === "ok"
+    ? { kind: "ok", person: person.person, applied: outcome }
+    : { kind: "not_found" };
 }

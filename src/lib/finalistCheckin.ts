@@ -1,15 +1,38 @@
 /** Finalist check-in: types, labels, parsing and summaries. Safe on the client. */
 
-export const CHECKIN_STEPS = ["arrived", "breakfast", "lunch", "dinner", "goodies"] as const;
+/**
+ * Arrival and goodies, nothing else. The meal steps were dropped on 19 December:
+ * the finals run 11:30-13:30, one hall session, with no meal served across it.
+ * Marks already written under `breakfast`, `lunch` or `dinner` stay in Firestore
+ * and are simply no longer read, so nothing is destroyed by the change.
+ *
+ * Both steps are now set by scanning a ticket, so the order here is the order
+ * the scanner applies them in.
+ */
+export const CHECKIN_STEPS = ["arrived", "goodies"] as const;
 export type CheckinStep = (typeof CHECKIN_STEPS)[number];
 
 export const CHECKIN_STEP_LABEL: Record<CheckinStep, string> = {
   arrived: "Arrived",
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
   goodies: "Goodies",
 };
+
+/**
+ * What a ticket admits someone as. `finalist` is a contestant sitting the
+ * round; `attendee` is everyone else we issue a ticket to. The label is what
+ * the printed ticket and the sheet both show -- the stored value is the short
+ * key, so rewording the label never needs a data migration.
+ */
+export const CHECKIN_ROLES = ["finalist", "attendee"] as const;
+export type CheckinRole = (typeof CHECKIN_ROLES)[number];
+
+export const CHECKIN_ROLE_LABEL: Record<CheckinRole, string> = {
+  finalist: "Finale participant",
+  attendee: "Attendee",
+};
+
+/** Anyone imported before roles existed was on the finalist roster. */
+export const DEFAULT_CHECKIN_ROLE: CheckinRole = "finalist";
 
 export const TEE_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
 export type TeeSize = (typeof TEE_SIZES)[number];
@@ -27,6 +50,7 @@ export type CheckinPerson = {
   id: string;
   number: number;
   name: string;
+  role: CheckinRole;
   tee: TeeSize | null;
   tentative: boolean;
   added: boolean;
@@ -60,6 +84,15 @@ export function isCheckinStep(value: unknown): value is CheckinStep {
   return (CHECKIN_STEPS as readonly unknown[]).includes(value);
 }
 
+export function isCheckinRole(value: unknown): value is CheckinRole {
+  return (CHECKIN_ROLES as readonly unknown[]).includes(value);
+}
+
+/** Unknown or missing reads as the default, so old documents stay valid. */
+export function parseRole(value: unknown): CheckinRole {
+  return isCheckinRole(value) ? value : DEFAULT_CHECKIN_ROLE;
+}
+
 /** undefined means invalid; null means not given. */
 export function parseTee(value: unknown): TeeSize | null | undefined {
   if (value === null) return null;
@@ -75,10 +108,11 @@ export function cleanPersonName(value: unknown): string | null {
 
 const NAME_ERROR = `Enter a name of up to ${CHECKIN_NAME_MAX} characters.`;
 const TEE_ERROR = "Choose a tee size from the list.";
+const ROLE_ERROR = "Choose either a finale participant or an attendee.";
 
 export type CheckinPatch =
   | { action: "mark"; id: string; step: CheckinStep; value: boolean }
-  | { action: "details"; id: string; tee?: TeeSize | null; name?: string };
+  | { action: "details"; id: string; tee?: TeeSize | null; name?: string; role?: CheckinRole };
 
 export function parseCheckinPatch(body: Body): Parsed<CheckinPatch> {
   if (!isCheckinId(body.id)) return bad("Choose a person from the list.");
@@ -100,22 +134,37 @@ export function parseCheckinPatch(body: Body): Parsed<CheckinPatch> {
       if (!name) return bad(NAME_ERROR);
       value.name = name;
     }
-    return "tee" in value || "name" in value ? { ok: true, value } : bad("Nothing to change.");
+    if (body.role !== undefined) {
+      // Not parseRole: a typo must be refused here, not quietly made a finalist.
+      if (!isCheckinRole(body.role)) return bad(ROLE_ERROR);
+      value.role = body.role;
+    }
+    return "tee" in value || "name" in value || "role" in value
+      ? { ok: true, value }
+      : bad("Nothing to change.");
   }
   return bad("Unknown check-in action.");
 }
 
-export type CheckinAdd = { name: string; tee: TeeSize | null; requestId: string };
+export type CheckinAdd = {
+  name: string;
+  role: CheckinRole;
+  tee: TeeSize | null;
+  requestId: string;
+};
 
 export function parseCheckinAdd(body: Body): Parsed<CheckinAdd> {
   const name = cleanPersonName(body.name);
   if (!name) return bad(NAME_ERROR);
   const tee = parseTee(body.tee);
   if (tee === undefined) return bad(TEE_ERROR);
+  // Someone added at the door is far more often an attendee than a finalist,
+  // but guessing either way is worse than making the caller say which.
+  if (!isCheckinRole(body.role)) return bad(ROLE_ERROR);
   if (typeof body.requestId !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(body.requestId)) {
     return bad("This request is missing its identifier. Reload the page and try again.");
   }
-  return { ok: true, value: { name, tee, requestId: body.requestId } };
+  return { ok: true, value: { name, role: body.role, tee, requestId: body.requestId } };
 }
 
 export function stepCounts(people: readonly CheckinPerson[]): Record<CheckinStep, number> {

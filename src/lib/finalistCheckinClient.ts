@@ -10,6 +10,7 @@ import {
   CHECKIN_STEP_LABEL,
   CHECKIN_STEPS,
   FINALS_REQUEST_HEADER,
+  type CheckinRole,
   type CheckinMark,
   type CheckinPerson,
   type CheckinRoster,
@@ -76,8 +77,8 @@ export async function finalsRequest(
 
 type Change =
   | { kind: "mark"; id: string; step: CheckinStep; value: boolean }
-  | { kind: "details"; id: string; tee?: TeeSize | null; name?: string }
-  | { kind: "add"; name: string; tee: TeeSize | null; requestId: string }
+  | { kind: "details"; id: string; tee?: TeeSize | null; name?: string; role?: CheckinRole }
+  | { kind: "add"; name: string; role: CheckinRole; tee: TeeSize | null; requestId: string }
   | { kind: "remove"; id: string };
 
 type Op = {
@@ -125,7 +126,13 @@ export const storedUnsavedCount = () => readStored().length;
 export type CellState = "saved" | "saving" | "unsaved";
 export type CheckinProblem = { key: string; label: string; error: string; canDiscard: boolean };
 
-export type PendingAdd = { key: string; name: string; tee: TeeSize | null; refused: boolean };
+export type PendingAdd = {
+  key: string;
+  name: string;
+  role: CheckinRole;
+  tee: TeeSize | null;
+  refused: boolean;
+};
 
 export type CheckinView = {
   /** What to draw: server data with local changes on top. */
@@ -273,7 +280,7 @@ export class CheckinStore {
     );
   }
 
-  setDetails(id: string, details: { tee?: TeeSize | null; name?: string }) {
+  setDetails(id: string, details: { tee?: TeeSize | null; name?: string; role?: CheckinRole }) {
     const person = this.people.get(id);
     if (!person) return;
     const key = detailsKey(id);
@@ -287,9 +294,9 @@ export class CheckinStore {
     this.enqueue(key, change, `Details of ${change.name ?? person.name}`);
   }
 
-  add(name: string, tee: TeeSize | null) {
+  add(name: string, role: CheckinRole, tee: TeeSize | null) {
     const requestId = randomId();
-    this.enqueue(`add:${requestId}`, { kind: "add", name, tee, requestId }, `Add ${name}`);
+    this.enqueue(`add:${requestId}`, { kind: "add", name, role, tee, requestId }, `Add ${name}`);
   }
 
   remove(id: string) {
@@ -534,7 +541,7 @@ export class CheckinStore {
       const failed = blocked || op.state !== "queued";
       const refused = op.state === "rejected";
       if (op.change.kind === "add") {
-        adding.push({ key, name: op.change.name, tee: op.change.tee, refused });
+        adding.push({ key, name: op.change.name, role: op.change.role, tee: op.change.tee, refused });
       }
       if (op.change.kind === "remove" && !refused) removing.add(op.change.id);
       states[key] = failed ? "unsaved" : "saving";
@@ -574,7 +581,13 @@ export class CheckinStore {
     }
     const details = this.ops.get(detailsKey(person.id))?.change;
     return details?.kind === "details"
-      ? { ...person, marks, tee: details.tee === undefined ? person.tee : details.tee, name: details.name ?? person.name }
+      ? {
+          ...person,
+          marks,
+          tee: details.tee === undefined ? person.tee : details.tee,
+          name: details.name ?? person.name,
+          role: details.role ?? person.role,
+        }
       : { ...person, marks };
   }
 }

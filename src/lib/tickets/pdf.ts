@@ -45,8 +45,8 @@ export type TicketEvent = {
   title: string;
   /** Already formatted for a reader, e.g. "Sunday 20 December 2026". */
   date: string;
-  /** e.g. "11:30 - 13:30 IST". */
-  time: string;
+  /** e.g. "11:30 - 13:30 IST", or null when the day is not split into a slot. */
+  time: string | null;
   venue: string | null;
 };
 
@@ -273,7 +273,7 @@ export async function renderTicket(person: TicketPerson, event: TicketEvent): Pr
   // Details, in two columns so a missing venue leaves no hole.
   const details: { label: string; value: string }[] = [
     { label: "Date", value: event.date },
-    { label: "Time", value: event.time },
+    ...(event.time ? [{ label: "Time", value: event.time }] : []),
     ...(event.venue ? [{ label: "Venue", value: event.venue }] : []),
   ];
   const columns = 2;
@@ -373,6 +373,8 @@ export async function renderTicket(person: TicketPerson, event: TicketEvent): Pr
 export const FINALS_EVENT: TicketEvent = {
   title: "Ascent '26 - The Final",
   date: "Sunday 20 December 2026",
-  time: "11:30 - 13:30 IST",
+  // No time on the ticket: people are in the hall for the day, and printing
+  // the round's own 11:30-13:30 window invites someone to arrive at 11:29.
+  time: null,
   venue: "Lecture Hall 3, IIT Bombay",
 };

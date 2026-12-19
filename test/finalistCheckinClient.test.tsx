@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import FinalistCheckin, { CheckinSheet } from "../src/components/admin/FinalistCheckin";
 import type { CheckinPerson, CheckinStep } from "../src/lib/finalistCheckin";
-import { CheckinStore, IDLE_POLL_MS, markKey, POLL_MS, storedUnsavedCount } from "../src/lib/finalistCheckinClient";
+import { CheckinStore, FULL_READ_MS, IDLE_POLL_MS, markKey, POLL_MS, storedUnsavedCount } from "../src/lib/finalistCheckinClient";
 
 const loadedAt = "2026-12-20T03:30:00.000Z";
 const saved = { at: loadedAt, by: "team@example.test" };
@@ -218,6 +218,25 @@ describe("polling", () => {
     expect(cell("01", "dinner").checked).toBe(true);
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(calls[2].url).toContain(encodeURIComponent("01:1766203300.5"));
+  });
+
+  it("asks for the whole list again after five minutes of unchanged answers", async () => {
+    const answered = new Set<Call>();
+    const run = async (ms: number) => {
+      for (let passed = 0; passed < ms; passed += 1_000) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        for (const call of sent("GET")) if (!answered.has(call)) {
+          answered.add(call);
+          call.reply(200, call.url.includes("cursor=") ? unchanged : roster(person(1, { dinner: saved }), person(2)));
+        }
+        await flush();
+      }
+    };
+    await run(FULL_READ_MS - 1_000);
+    expect(cell("01", "dinner").checked).toBe(false);
+    await run(IDLE_POLL_MS + 1_000);
+    expect(cell("01", "dinner").checked).toBe(true);
+    expect(sent("GET").filter((call) => !call.url.includes("cursor="))).toHaveLength(1);
   });
 
   it("does not adopt the cursor of an answer it dropped", async () => {

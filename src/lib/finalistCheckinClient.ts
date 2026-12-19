@@ -22,6 +22,8 @@ export const FINALS_API = "/api/admin-finals";
 /** Around any change. After two quiet minutes polls slow down to save reads. */
 export const POLL_MS = 5_000;
 export const IDLE_POLL_MS = 15_000;
+/** The longest a phone relies on "unchanged" answers alone. */
+export const FULL_READ_MS = 5 * 60_000;
 const ACTIVE_MS = 2 * 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
@@ -170,6 +172,7 @@ export class CheckinStore {
   private expired = false;
   private viewer: FinalsViewer;
   private cursor: string | null;
+  private fullReadAt = Date.now();
 
   private restored = false;
   private lastChange = Date.now();
@@ -425,6 +428,9 @@ export class CheckinStore {
     this.clearPollTimer();
     this.polling = true;
     const { epoch, session } = this;
+    // A save that commits late can carry an older time than one already seen,
+    // which the cursor cannot notice, so the whole list is re-read now and then.
+    if (Date.now() - this.fullReadAt >= FULL_READ_MS) this.cursor = null;
     const reply = await finalsRequest(
       "GET",
       undefined,
@@ -481,6 +487,7 @@ export class CheckinStore {
     const before = JSON.stringify([...this.people.values()]);
     this.people = new Map(roster.people.map((person) => [person.id, person]));
     this.cursor = roster.cursor;
+    this.fullReadAt = Date.now();
     if (JSON.stringify([...this.people.values()]) !== before) this.lastChange = Date.now();
   }
 
